@@ -133,13 +133,23 @@ export function AlertDispatchOverlay({
     return () => window.clearInterval(timer);
   }, [alert, calmedBy, contacts.length, repeatSeconds]);
 
-  // Real phone accelerometer Shake-to-Stop (Instagram Shake-to-Reveal style)
+  // Real phone accelerometer Shake-to-Stop + Space/Esc quick stop
   useEffect(() => {
     if (!alert || calmedBy || !shakeEnabled) return;
     const unsubscribe = subscribeShakeToStop(() => {
       stopAlert("shake");
     });
-    return unsubscribe;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" || e.key === " ") {
+        e.preventDefault();
+        stopAlert("shake");
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      unsubscribe();
+      window.removeEventListener("keydown", onKey);
+    };
   }, [alert, calmedBy, shakeEnabled, stopAlert]);
 
   if (!alert) return null;

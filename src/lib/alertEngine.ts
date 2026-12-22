@@ -173,28 +173,29 @@ export async function requestShakePermission(): Promise<boolean> {
 
 /**
  * Subscribes to phone accelerometer shakes (similar to Instagram Shake-to-Reveal)
- * and invokes `onShake` whenever linear acceleration magnitude exceeds threshold.
+ * and invokes `onShake` whenever natural wrist-shake acceleration exceeds threshold.
  */
 export function subscribeShakeToStop(
   onShake: () => void,
-  threshold = 18
+  threshold = 10.5
 ): () => void {
   if (typeof window === "undefined") return () => {};
   let lastTrigger = 0;
 
   const handler = (event: DeviceMotionEvent) => {
-    const acc = event.accelerationIncludingGravity || event.acceleration;
+    const acc = event.acceleration || event.accelerationIncludingGravity;
     if (!acc) return;
     const x = acc.x ?? 0;
     const y = acc.y ?? 0;
     const z = acc.z ?? 0;
     const magnitude = Math.sqrt(x * x + y * y + z * z);
 
-    // Subtract ~9.8 gravity baseline if using accelerationIncludingGravity
+    // Subtract ~9.81 m/s^2 gravity baseline when using accelerationIncludingGravity
     const delta = event.acceleration ? magnitude : Math.abs(magnitude - 9.81);
     const now = Date.now();
-    if (delta >= threshold && now - lastTrigger > 900) {
+    if (delta >= threshold && now - lastTrigger > 750) {
       lastTrigger = now;
+      stopAlertChime();
       onShake();
     }
   };

@@ -134,3 +134,32 @@ class SavedCommunicationPhrase(Base):
     language_code: Mapped[str] = mapped_column(String(20))
     text: Mapped[str] = mapped_column(Text)
     usage_count: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class UserAdaptabilityProfile(Base):
+    """Per-user adaptive BLINK & AAC settings stored individually in MySQL/SQLite."""
+    __tablename__ = "user_adaptability_profiles"
+
+    user_id: Mapped[str] = mapped_column(String(120), primary_key=True)
+    display_name: Mapped[str] = mapped_column(String(255), default="User")
+    preferred_language: Mapped[str] = mapped_column(String(20), default="en")
+    blink_mode: Mapped[str] = mapped_column(String(32), default="binocular")
+    confirm_mode: Mapped[str] = mapped_column(String(20), default="blink")
+    dwell_ms: Mapped[int] = mapped_column(Integer, default=900)
+    repeat_seconds: Mapped[int] = mapped_column(Integer, default=5)
+    baseline_head: Mapped[dict] = mapped_column(JSONType, default=dict)
+    calibration_poly: Mapped[dict] = mapped_column(JSONType, default=dict)
+    need_importance: Mapped[dict] = mapped_column(JSONType, default=dict)
+    custom_needs: Mapped[list] = mapped_column(JSONType, default=list)
+
+
+class UserEmergencyContact(Base):
+    """Per-user emergency contacts (up to 6) stored in MySQL/SQLite."""
+    __tablename__ = "user_emergency_contacts"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[str] = mapped_column(String(120), index=True)
+    name: Mapped[str] = mapped_column(String(120))
+    relation: Mapped[str] = mapped_column(String(80), default="Caregiver")
+    phone: Mapped[str] = mapped_column(String(32))
+    order_index: Mapped[int] = mapped_column(Integer, default=1)

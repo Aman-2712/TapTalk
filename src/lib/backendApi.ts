@@ -223,6 +223,52 @@ export async function syncEyeGazeProfileToBackend(
   }
 }
 
+export async function syncUserAdaptability(
+  userId: string,
+  payload: {
+    displayName: string;
+    preferredLanguage: string;
+    blinkMode: string;
+    confirmMode: string;
+    dwellMs: number;
+    repeatSeconds: number;
+    baselineHead?: Record<string, unknown>;
+    calibrationPoly?: Record<string, unknown>;
+    customNeeds?: unknown[];
+    contacts?: { id: string; name: string; relation: string; phone: string; order: number }[];
+  }
+): Promise<boolean> {
+  try {
+    const res = await fetchWithTimeout(
+      `${API_BASE}/adaptability/${encodeURIComponent(userId)}`,
+      {
+        method: "PUT",
+        body: JSON.stringify({
+          display_name: payload.displayName,
+          preferred_language: payload.preferredLanguage,
+          blink_mode: payload.blinkMode,
+          confirm_mode: payload.confirmMode,
+          dwell_ms: payload.dwellMs,
+          repeat_seconds: payload.repeatSeconds,
+          baseline_head: payload.baselineHead ?? {},
+          calibration_poly: payload.calibrationPoly ?? {},
+          custom_needs: payload.customNeeds ?? [],
+          contacts: (payload.contacts ?? []).map((c, idx) => ({
+            id: c.id,
+            name: c.name,
+            relation: c.relation,
+            phone: c.phone,
+            order_index: c.order || idx + 1,
+          })),
+        }),
+      }
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
 export interface AlertChannelStatus {
   channel: string;
   status: "SENT" | "NOT_CONFIGURED" | "FAILED" | "OFFLINE";
