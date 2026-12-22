@@ -111,9 +111,10 @@ function getEyeMeasurement(
     eyeWidth < EYE_GAZE_CONFIG.minimumEyeWidth ||
     bottom - top < EYE_GAZE_CONFIG.minimumEyeHeight
   ) return null;
+  const midY = (firstCorner.y + secondCorner.y) / 2;
   return {
     x: (iris.x - cornerMinX) / eyeWidth,
-    y: (iris.y - top) / (bottom - top),
+    y: (iris.y - midY) / eyeWidth,
     openRatio: eyeHeight / eyeWidth,
   };
 }

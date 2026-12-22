@@ -68,9 +68,17 @@ export function summarizeStableSamples(
   );
   if (valid.length < minimumCount) return null;
 
-  const x = median(valid.map((sample) => sample.x));
-  const y = median(valid.map((sample) => sample.y));
-  const distances = valid.map((sample) => Math.hypot(sample.x - x, sample.y - y));
+  const medX = median(valid.map((sample) => sample.x));
+  const medY = median(valid.map((sample) => sample.y));
+  // Trim the furthest 25% outlier frames (blink/glare spikes) before final spread & median.
+  const sortedByDist = [...valid].sort(
+    (a, b) => Math.hypot(a.x - medX, a.y - medY) - Math.hypot(b.x - medX, b.y - medY)
+  );
+  const keepCount = Math.max(Math.ceil(valid.length * 0.75), Math.min(valid.length, 6));
+  const trimmed = sortedByDist.slice(0, keepCount);
+  const x = median(trimmed.map((sample) => sample.x));
+  const y = median(trimmed.map((sample) => sample.y));
+  const distances = trimmed.map((sample) => Math.hypot(sample.x - x, sample.y - y));
   if (Math.max(...distances) > EYE_GAZE_CONFIG.maximumStableWindowSpread) return null;
   if (valid.every((sample) => sample.faceCenterX !== undefined && sample.faceCenterY !== undefined && sample.faceWidth !== undefined)) {
     const centerX = median(valid.map((sample) => sample.faceCenterX!));
@@ -144,6 +152,9 @@ export function fitAffineMapping(
       design.reduce((sum, values) => sum + values[row] * values[column], 0)
     )
   );
+  // Gentle Ridge damping stabilizes the affine fit when vertical gaze span is narrow on RGB webcams.
+  normal[0][0] += 1e-4;
+  normal[1][1] += 1e-4;
   const xCoefficients = solve3x3(
     normal,
     observations.reduce(

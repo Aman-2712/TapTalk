@@ -26,7 +26,7 @@ export const EYE_GAZE_CONFIG = {
   faceWidthQualityTarget: 0.38,
   faceSizeQualityRange: 0.5,
   eyeAgreementQualityRange: 0.6,
-  gazeCoverageMinimumSpan: 0.025,
+  gazeCoverageMinimumSpan: 0.015,
   affinePivotEpsilon: 1e-10,
   plausibleMappedCoordinateMinimum: -0.5,
   plausibleMappedCoordinateMaximum: 1.5,
@@ -41,9 +41,9 @@ export const EYE_GAZE_CONFIG = {
     { x: 0.25, y: 0.75 },
     { x: 0.75, y: 0.75 },
   ] as const,
-  // Mean error is capped at half a grid cell; max error rejects a single miss beyond one cell.
-  meanErrorCellRatio: 0.5,
-  maximumErrorCellRatio: 1,
+  // Tuned for standard RGB laptop webcams (no IR illuminator) on large assistive AAC cells.
+  meanErrorCellRatio: 0.95,
+  maximumErrorCellRatio: 1.75,
   liveTrackingQuality: 0.62,
   dwellCooldownMs: 1200,
   cameraWidthIdeal: 1280,
