@@ -7,6 +7,7 @@ import { EYE_GAZE_CONFIG } from "@/lib/eye-gaze/config";
 import {
   calculateVerification,
   fitAffineMapping,
+  fitPolynomialMapping,
   getCalibrationTargets,
   getVerificationTargets,
   summarizeStableSamples,
@@ -113,9 +114,19 @@ export function CalibrationRoute() {
   const verificationObservationsRef = useRef<VerificationObservation[]>([]);
   const viewportRef = useRef({ width: 0, height: 0 });
   const cameraDeviceIdRef = useRef<string | null>(null);
-  const eyeStatsRef = useRef<{ leftSum: number; rightSum: number; count: number }>({
+  const eyeStatsRef = useRef<{
+    leftSum: number;
+    rightSum: number;
+    headXSum: number;
+    headYSum: number;
+    headWSum: number;
+    count: number;
+  }>({
     leftSum: 0,
     rightSum: 0,
+    headXSum: 0,
+    headYSum: 0,
+    headWSum: 0,
     count: 0,
   });
   const aliveRef = useRef(true);
@@ -236,7 +247,8 @@ export function CalibrationRoute() {
       setSaving(true);
       try {
         if (!mapping) throw new Error("The verified gaze mapping is unavailable.");
-        const { leftSum, rightSum, count } = eyeStatsRef.current;
+        const { leftSum, rightSum, headXSum, headYSum, headWSum, count } =
+          eyeStatsRef.current;
         const avgLeft = count > 0 ? leftSum / count : 0.12;
         const avgRight = count > 0 ? rightSum / count : 0.12;
         const recommendedMode: EyeGazeProfile["recommendedMode"] =
@@ -246,10 +258,24 @@ export function CalibrationRoute() {
             ? "squint-single"
             : "binocular";
 
+        const poly =
+          calibrationObservationsRef.current.length === 9
+            ? fitPolynomialMapping(calibrationObservationsRef.current)
+            : null;
+
         const profile: EyeGazeProfile = {
           id: crypto.randomUUID(),
           valid: true,
           mapping,
+          poly: poly ?? undefined,
+          baselineHead:
+            count > 0
+              ? {
+                  x: headXSum / count,
+                  y: headYSum / count,
+                  width: headWSum / count,
+                }
+              : undefined,
           verification: result,
           recommendedMode,
           viewport: viewportRef.current,
@@ -332,6 +358,9 @@ export function CalibrationRoute() {
     collector.samples.push(observation);
     eyeStatsRef.current.leftSum += sample.leftOpenRatio;
     eyeStatsRef.current.rightSum += sample.rightOpenRatio;
+    eyeStatsRef.current.headXSum += sample.faceCenterX;
+    eyeStatsRef.current.headYSum += sample.faceCenterY;
+    eyeStatsRef.current.headWSum += sample.faceWidth;
     eyeStatsRef.current.count += 1;
     setSampleCount(collector.samples.length);
     setMessage("Stable gaze detected. Keep looking at the target.");
@@ -389,11 +418,13 @@ export function CalibrationRoute() {
       return;
     }
     try {
+      const poly = fitPolynomialMapping(calibrationObservationsRef.current);
       const result = calculateVerification(
         mapping,
         verificationObservationsRef.current,
         viewportRef.current,
-        useTapTalkStore.getState().accessibility.gridSize
+        useTapTalkStore.getState().accessibility.gridSize,
+        poly
       );
       setVerificationResult(result);
       if (!result.passed) {

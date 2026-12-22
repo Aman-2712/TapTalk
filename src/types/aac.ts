@@ -88,10 +88,23 @@ export interface EyeGazeVerificationResults {
   passed: boolean;
 }
 
+export interface EyeGazePolyMapping {
+  meanX: number;
+  meanY: number;
+  x: [number, number, number, number, number, number];
+  y: [number, number, number, number, number, number];
+}
+
 export interface EyeGazeProfile {
   id: string;
   valid: boolean;
   mapping: EyeGazeAffineMapping;
+  poly?: EyeGazePolyMapping;
+  baselineHead?: {
+    x: number;
+    y: number;
+    width: number;
+  };
   verification: EyeGazeVerificationResults;
   recommendedMode?: "binocular" | "left" | "right" | "squint-single" | "head-pose";
   viewport: {

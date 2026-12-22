@@ -1,6 +1,7 @@
 import { EYE_GAZE_CONFIG } from "@/lib/eye-gaze/config";
 import type {
   EyeGazeAffineMapping,
+  EyeGazePolyMapping,
   EyeGazeProfile,
   EyeGazeVerificationResults,
   GridSize,
@@ -98,11 +99,12 @@ export function summarizeStableSamples(
   return { x, y };
 }
 
-function solve3x3(matrix: number[][], vector: number[]): [number, number, number] | null {
+function solveLinearSystem(matrix: number[][], vector: number[]): number[] | null {
+  const n = vector.length;
   const rows = matrix.map((row, index) => [...row, vector[index]]);
-  for (let column = 0; column < 3; column += 1) {
+  for (let column = 0; column < n; column += 1) {
     let pivotRow = column;
-    for (let row = column + 1; row < 3; row += 1) {
+    for (let row = column + 1; row < n; row += 1) {
       if (Math.abs(rows[row][column]) > Math.abs(rows[pivotRow][column])) {
         pivotRow = row;
       }
@@ -111,16 +113,91 @@ function solve3x3(matrix: number[][], vector: number[]): [number, number, number
     [rows[column], rows[pivotRow]] = [rows[pivotRow], rows[column]];
 
     const pivot = rows[column][column];
-    for (let entry = column; entry < 4; entry += 1) rows[column][entry] /= pivot;
-    for (let row = 0; row < 3; row += 1) {
+    for (let entry = column; entry <= n; entry += 1) rows[column][entry] /= pivot;
+    for (let row = 0; row < n; row += 1) {
       if (row === column) continue;
       const factor = rows[row][column];
-      for (let entry = column; entry < 4; entry += 1) {
+      for (let entry = column; entry <= n; entry += 1) {
         rows[row][entry] -= factor * rows[column][entry];
       }
     }
   }
-  return [rows[0][3], rows[1][3], rows[2][3]];
+  return rows.map((row) => row[n]);
+}
+
+function solve3x3(matrix: number[][], vector: number[]): [number, number, number] | null {
+  const res = solveLinearSystem(matrix, vector);
+  return res ? [res[0], res[1], res[2]] : null;
+}
+
+/**
+ * Fits a 6-term 2nd-order Ridge polynomial [dx, dy, dx^2, dy^2, dx*dy, 1]
+ * on the 9 calibration targets to model curved eyeball/webcam perspective warp.
+ */
+export function fitPolynomialMapping(
+  observations: CalibrationObservation[]
+): EyeGazePolyMapping | null {
+  if (observations.length !== 9) return null;
+  const inputs = observations.map(({ input }) => input);
+  const meanX = inputs.reduce((s, p) => s + p.x, 0) / inputs.length;
+  const meanY = inputs.reduce((s, p) => s + p.y, 0) / inputs.length;
+
+  const features = observations.map(({ input }) => {
+    const dx = input.x - meanX;
+    const dy = input.y - meanY;
+    return [dx, dy, dx * dx, dy * dy, dx * dy, 1];
+  });
+
+  const normal = Array.from({ length: 6 }, (_, r) =>
+    Array.from({ length: 6 }, (_, c) =>
+      features.reduce((sum, f) => sum + f[r] * f[c], 0)
+    )
+  );
+  // Light Ridge on linear slopes, stronger damping on quadratic terms to prevent corner overshoot
+  normal[0][0] += 1e-4;
+  normal[1][1] += 1e-4;
+  normal[2][2] += 2e-3;
+  normal[3][3] += 2e-3;
+  normal[4][4] += 2e-3;
+
+  const xCoeff = solveLinearSystem(
+    normal,
+    Array.from({ length: 6 }, (_, idx) =>
+      observations.reduce((sum, obs, i) => sum + features[i][idx] * obs.target.x, 0)
+    )
+  );
+  const yCoeff = solveLinearSystem(
+    normal,
+    Array.from({ length: 6 }, (_, idx) =>
+      observations.reduce((sum, obs, i) => sum + features[i][idx] * obs.target.y, 0)
+    )
+  );
+  if (!xCoeff || !yCoeff || !xCoeff.every(Number.isFinite) || !yCoeff.every(Number.isFinite)) {
+    return null;
+  }
+  return {
+    meanX,
+    meanY,
+    x: xCoeff as [number, number, number, number, number, number],
+    y: yCoeff as [number, number, number, number, number, number],
+  };
+}
+
+export function mapGazeWithProfile(
+  profile: Pick<EyeGazeProfile, "mapping" | "poly">,
+  gaze: Point
+): Point {
+  if (profile.poly) {
+    const dx = gaze.x - profile.poly.meanX;
+    const dy = gaze.y - profile.poly.meanY;
+    const f = [dx, dy, dx * dx, dy * dy, dx * dy, 1];
+    const px = f.reduce((sum, v, i) => sum + v * profile.poly!.x[i], 0);
+    const py = f.reduce((sum, v, i) => sum + v * profile.poly!.y[i], 0);
+    if (Number.isFinite(px) && Number.isFinite(py)) {
+      return { x: px, y: py };
+    }
+  }
+  return mapGazeToScreen(profile.mapping, gaze);
 }
 
 export function fitAffineMapping(
@@ -227,7 +304,8 @@ export function calculateVerification(
   mapping: EyeGazeAffineMapping,
   observations: VerificationObservation[],
   viewport: ViewportSize,
-  gridSize: GridSize
+  gridSize: GridSize,
+  poly?: EyeGazePolyMapping | null
 ): EyeGazeVerificationResults {
   if (observations.length !== EYE_GAZE_CONFIG.verificationFractions.length) {
     throw new Error("All four independent verification targets are required.");
@@ -238,7 +316,7 @@ export function calculateVerification(
   const targetErrorsPx = observations.map(({ target, samples }) => {
     const gaze = summarizeStableSamples(samples);
     if (!gaze) throw new Error("Verification samples were incomplete or unstable.");
-    const predicted = mapGazeToScreen(mapping, gaze);
+    const predicted = mapGazeWithProfile({ mapping, poly: poly ?? undefined }, gaze);
     return Math.hypot(
       (predicted.x - target.x) * viewport.width,
       (predicted.y - target.y) * viewport.height

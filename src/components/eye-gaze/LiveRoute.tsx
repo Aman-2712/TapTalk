@@ -30,7 +30,7 @@ import {
   AlertDispatchOverlay,
   type ActiveAlertPayload,
 } from "@/components/AlertDispatchOverlay";
-import { mapGazeToScreen } from "@/lib/eye-gaze/calibration";
+import { mapGazeWithProfile } from "@/lib/eye-gaze/calibration";
 import { EYE_GAZE_CONFIG } from "@/lib/eye-gaze/config";
 import type { EyeGazeSample, TrackingEyeMode } from "@/lib/eye-gaze/tracker";
 import { useEyeGazeCamera } from "@/lib/eye-gaze/useEyeGazeCamera";
@@ -203,6 +203,12 @@ export function LiveRoute() {
   );
 
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>("__all__");
+  const [largePagedMode, setLargePagedMode] = useState<boolean>(true);
+  const [gridPage, setGridPage] = useState<number>(0);
+  const [driftOffset, setDriftOffset] = useState<{ dx: number; dy: number }>({
+    dx: 0,
+    dy: 0,
+  });
   const [eyeMode, setEyeMode] = useState<TrackingEyeMode>("binocular");
   const [confirmMode, setConfirmMode] = useState<"blink" | "dwell">("blink");
   const [focusedCardId, setFocusedCardId] = useState<string | null>(null);
@@ -225,10 +231,18 @@ export function LiveRoute() {
   const sentenceStrip = useTapTalkStore((state) => state.sentenceStrip);
   const accessibility = useTapTalkStore((state) => state.accessibility);
 
-  const visibleCards = useMemo(() => {
+  const filteredCards = useMemo(() => {
     if (selectedCategoryId === "__all__") return cards;
     return cards.filter((card) => card.categoryId === selectedCategoryId);
   }, [cards, selectedCategoryId]);
+
+  const PAGE_SIZE = 6;
+  const totalPages = Math.max(1, Math.ceil(filteredCards.length / PAGE_SIZE));
+  const safePage = Math.min(gridPage, totalPages - 1);
+  const visibleCards = useMemo(() => {
+    if (!largePagedMode) return filteredCards;
+    return filteredCards.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
+  }, [filteredCards, largePagedMode, safePage]);
 
   const sentence = sentenceText(sentenceStrip, language);
 
@@ -450,9 +464,18 @@ export function LiveRoute() {
       if (sample.quality < 0.35 || sample.headMovement) return;
       const input = getActiveGazeInput(sample, eyeMode);
       if (!input) return;
-      const mapped = mapGazeToScreen(profile.mapping, input);
-      rawX = Math.max(0, Math.min(window.innerWidth, mapped.x * window.innerWidth));
-      rawY = Math.max(0, Math.min(window.innerHeight, mapped.y * window.innerHeight));
+      const mapped = mapGazeWithProfile(profile, input);
+      // Gentle head-shift parallax compensation relative to calibration baseline
+      const headCompX = profile.baselineHead
+        ? (sample.faceCenterX - profile.baselineHead.x) * 0.75
+        : 0;
+      const headCompY = profile.baselineHead
+        ? -(sample.faceCenterY - profile.baselineHead.y) * 0.75
+        : 0;
+      const normX = mapped.x + headCompX + driftOffset.dx;
+      const normY = mapped.y + headCompY + driftOffset.dy;
+      rawX = Math.max(0, Math.min(window.innerWidth, normX * window.innerWidth));
+      rawY = Math.max(0, Math.min(window.innerHeight, normY * window.innerHeight));
     }
 
     // 3. 5-frame sliding median + One-Euro + 22px micro-saccade deadzone
@@ -568,11 +591,27 @@ export function LiveRoute() {
     camera.stale,
     camera.status,
     confirmMode,
+    driftOffset.dx,
+    driftOffset.dy,
     eyeMode,
     focusedCardId,
     profile,
     visibleCards,
   ]);
+
+  function recenterGazeToGridCenter() {
+    if (!profile || !camera.sample || !gridRef.current) return;
+    const input = getActiveGazeInput(camera.sample, eyeMode);
+    if (!input) return;
+    const mapped = mapGazeWithProfile(profile, input);
+    const bounds = gridRef.current.getBoundingClientRect();
+    const targetNormX = (bounds.left + bounds.width / 2) / window.innerWidth;
+    const targetNormY = (bounds.top + bounds.height / 2) / window.innerHeight;
+    setDriftOffset({
+      dx: targetNormX - mapped.x,
+      dy: targetNormY - mapped.y,
+    });
+  }
 
   function speakSentence() {
     const current = useTapTalkStore.getState();
@@ -698,6 +737,16 @@ export function LiveRoute() {
                 </option>
               ))}
             </select>
+            <button
+              type="button"
+              onClick={recenterGazeToGridCenter}
+              disabled={!trackingOn || !camera.sample}
+              title="Look at the center of the grid and click to remove any sitting/angle drift"
+              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-mint/60 bg-mint/15 px-3 text-xs font-extrabold text-pine hover:bg-mint disabled:opacity-40"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              <span>Zero Center Drift</span>
+            </button>
             <button
               type="button"
               onClick={beginRecalibration}
@@ -1017,6 +1066,29 @@ export function LiveRoute() {
             </nav>
 
             <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex rounded-xl border border-cloud-border bg-cloud p-0.5 text-[11px] font-extrabold">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLargePagedMode(true);
+                    setGridPage(0);
+                  }}
+                  className={`cursor-pointer rounded-lg px-2.5 py-1 transition ${
+                    largePagedMode ? "bg-pine text-mint" : "text-pine/70"
+                  }`}
+                >
+                  6 Large Tiles
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLargePagedMode(false)}
+                  className={`cursor-pointer rounded-lg px-2.5 py-1 transition ${
+                    !largePagedMode ? "bg-pine text-mint" : "text-pine/70"
+                  }`}
+                >
+                  Show All
+                </button>
+              </div>
               <button
                 type="button"
                 onClick={() => setShowAddNeed((prev) => !prev)}
@@ -1096,7 +1168,11 @@ export function LiveRoute() {
             ref={gridRef}
             role="group"
             aria-label="Emotions and needs eye-gaze grid"
-            className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 xl:grid-cols-4"
+            className={`grid gap-4 ${
+              largePagedMode
+                ? "grid-cols-2 sm:grid-cols-3"
+                : "grid-cols-2 sm:grid-cols-3 xl:grid-cols-4"
+            }`}
           >
             {visibleCards.map((card, index) => {
               const focused = focusedCardId === card.id;
@@ -1108,7 +1184,11 @@ export function LiveRoute() {
                   key={card.id}
                   data-gaze-card-id={card.id}
                   onClick={() => activateCard(card, "Touch")}
-                  className={`group relative flex min-h-[142px] cursor-pointer flex-col items-center justify-center gap-2.5 overflow-hidden rounded-3xl border-2 p-4 text-center transition-all duration-150 sm:min-h-[156px] ${
+                  className={`group relative flex cursor-pointer flex-col items-center justify-center gap-2.5 overflow-hidden rounded-3xl border-2 p-4 text-center transition-all duration-150 ${
+                    largePagedMode
+                      ? "min-h-[195px] sm:min-h-[225px]"
+                      : "min-h-[142px] sm:min-h-[156px]"
+                  } ${
                     focused
                       ? "scale-[1.02] border-mint bg-pine text-cloud shadow-xl shadow-pine/20 ring-4 ring-mint/40"
                       : isEmergency
@@ -1169,10 +1249,35 @@ export function LiveRoute() {
           <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-pine/60">
             <span className="inline-flex items-center gap-1.5">
               <Activity className="h-3.5 w-3.5 text-pine-3" />
-              RealEye-style One-Euro smoothing + {DEADZONE_PX}px micro-saccade lock active
+              6-term Ridge polynomial + head compensation + 60fps RealEye glide
             </span>
+            {largePagedMode && totalPages > 1 && (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setGridPage((p) => Math.max(0, p - 1))}
+                  disabled={safePage === 0}
+                  className="cursor-pointer rounded-lg border border-cloud-border bg-white px-3 py-1 font-bold text-pine disabled:opacity-40"
+                >
+                  ← Prev 6
+                </button>
+                <span className="font-mono font-bold text-pine">
+                  Page {safePage + 1}/{totalPages}
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setGridPage((p) => Math.min(totalPages - 1, p + 1))
+                  }
+                  disabled={safePage >= totalPages - 1}
+                  className="cursor-pointer rounded-lg border border-cloud-border bg-white px-3 py-1 font-bold text-pine disabled:opacity-40"
+                >
+                  Next 6 →
+                </button>
+              </div>
+            )}
             <span>
-              Mean profile error: {Math.round(profile.verification.meanErrorPx)} px
+              Mean error: {Math.round(profile.verification.meanErrorPx)} px
             </span>
           </div>
         </section>
