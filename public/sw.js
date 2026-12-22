@@ -1,4 +1,4 @@
-const CACHE_NAME = "taptalk-shell-v16";
+const CACHE_NAME = "taptalk-shell-v17";
 const APP_SHELL = [
   "/",
   "/board",
@@ -6,11 +6,14 @@ const APP_SHELL = [
   "/accessibility",
   "/analytics",
   "/pricing",
+  "/login",
+  "/register",
   "/manifest.json",
   "/icon-192.png",
   "/logo-emblem-dark.png",
   "/logo-emblem-light.png",
   "/handshake-bridge.png",
+  "/voice-speaker.png",
 ];
 
 self.addEventListener("install", (event) => {

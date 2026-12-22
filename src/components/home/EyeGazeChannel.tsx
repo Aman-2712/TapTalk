@@ -77,6 +77,12 @@ export function EyeGazeChannel() {
       blinkPhaseRef.current = "closing";
 
       try {
+        useTapTalkStore.getState().triggerAlertNeed(item.label, item.phrase);
+      } catch {
+        // Ignore store bridge errors if alert store is unavailable
+      }
+
+      try {
         speakText(item.phrase, speech, language);
       } catch {
         // Ignore TTS issues on restricted environments
@@ -137,7 +143,7 @@ export function EyeGazeChannel() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [triggerBlink]);
 
-  // Dot-matrix halftone Eye canvas styled cleanly for Smoke White (#ECEFED)
+  // Dot-matrix halftone Eye canvas styled cleanly for dark Deep Pine (#061814)
   useEffect(() => {
     const canvas = eyeCanvasRef.current;
     if (!canvas) return;
@@ -200,9 +206,9 @@ export function EyeGazeChannel() {
             // Subtle outer dot halo
             const distOuter = Math.hypot(nx * 0.85, (y - cy) / 76);
             if (distOuter < 1.08 && (r + c) % 2 === 0) {
-              ctx.fillStyle = "rgba(6, 24, 20, 0.14)";
+              ctx.fillStyle = "rgba(52, 211, 153, 0.12)";
               ctx.beginPath();
-              ctx.arc(x, y, 1.35, 0, Math.PI * 2);
+              ctx.arc(x, y, 1.25, 0, Math.PI * 2);
               ctx.fill();
             }
             continue;
@@ -213,7 +219,7 @@ export function EyeGazeChannel() {
           if (blink > 0.72) {
             ctx.fillStyle = "#34D399";
             ctx.beginPath();
-            ctx.arc(x, y, 2.2, 0, Math.PI * 2);
+            ctx.arc(x, y, 2.25, 0, Math.PI * 2);
             ctx.fill();
           } else if (inPupil) {
             ctx.fillStyle = "#061814";
@@ -221,12 +227,13 @@ export function EyeGazeChannel() {
             ctx.arc(x, y, 2.55, 0, Math.PI * 2);
             ctx.fill();
           } else if (inIris) {
-            ctx.fillStyle = "#34D399";
+            ctx.fillStyle = distIris > 21 ? "#34D399" : "#6EE7B7";
             ctx.beginPath();
-            ctx.arc(x, y, 2.1, 0, Math.PI * 2);
+            ctx.arc(x, y, 2.15, 0, Math.PI * 2);
             ctx.fill();
           } else {
-            ctx.fillStyle = "rgba(6, 24, 20, 0.62)";
+            const edgeFade = Math.max(0.28, 1 - Math.abs(nx) * 0.62);
+            ctx.fillStyle = `rgba(236, 239, 237, ${(0.72 * edgeFade).toFixed(2)})`;
             ctx.beginPath();
             ctx.arc(x, y, 1.75, 0, Math.PI * 2);
             ctx.fill();
@@ -257,25 +264,31 @@ export function EyeGazeChannel() {
     <section
       id="eye-gaze"
       aria-labelledby="eye-gaze-heading"
-      className="relative overflow-x-clip bg-cloud py-20 text-pine sm:py-24"
+      className="relative overflow-x-clip bg-pine bg-pine-grid py-20 text-cloud sm:py-24"
     >
-      <div className="mx-auto max-w-7xl px-5 sm:px-8">
-        {/* Open Header (no wrapping boxes) */}
+      {/* Subtle tonal glow tying cohesively into #061814 */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute left-1/2 top-1/2 h-[460px] w-[720px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-pine-2/50 blur-3xl"
+      />
+
+      <div className="relative mx-auto max-w-7xl px-5 sm:px-8">
+        {/* Open Header */}
         <div className="mb-14 flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
           <div className="max-w-2xl space-y-3">
-            <span className="inline-flex items-center gap-2 font-display text-xs font-extrabold uppercase tracking-[0.2em] text-pine/65">
-              <Eye className="h-4 w-4 text-pine" />
+            <span className="inline-flex items-center gap-2 font-display text-xs font-extrabold uppercase tracking-[0.2em] text-mint">
+              <Eye className="h-4 w-4 text-mint" />
               Eye-Contact &amp; Blink Channel
             </span>
             <h2
               id="eye-gaze-heading"
-              className="font-display text-3xl font-extrabold leading-[1.1] tracking-tight text-pine sm:text-4xl lg:text-[2.75rem]"
+              className="font-display text-3xl font-extrabold leading-[1.1] tracking-tight text-cloud sm:text-4xl lg:text-[2.75rem]"
             >
               Look to lock. Blink to speak.
             </h2>
-            <p className="max-w-xl text-sm leading-relaxed text-pine/75 sm:text-base">
+            <p className="max-w-xl text-sm leading-relaxed text-cloud/72 sm:text-base">
               No boxes, no physical strain. Our optical tracking workflow flows
-              smoothly from your eye vector across the crosshair grid — lock a
+              smoothly from your eye vector across the needs matrix — lock a
               need and blink once to trigger voice and caregiver alerts.
             </p>
           </div>
@@ -285,10 +298,10 @@ export function EyeGazeChannel() {
               type="button"
               onClick={() => setAutoCycle((p) => !p)}
               className={cn(
-                "inline-flex h-11 items-center gap-2 rounded-full border-2 px-4 text-xs font-extrabold uppercase tracking-wider transition cursor-pointer",
+                "inline-flex h-11 items-center gap-2 rounded-full px-4 text-xs font-extrabold uppercase tracking-wider transition cursor-pointer",
                 autoCycle
-                  ? "border-pine bg-pine text-cloud"
-                  : "border-pine/25 bg-transparent text-pine hover:border-pine"
+                  ? "bg-pine-2 text-cloud hover:bg-pine-3"
+                  : "bg-pine-1 text-cloud/75 hover:bg-pine-2 hover:text-cloud"
               )}
             >
               {autoCycle ? (
@@ -298,7 +311,7 @@ export function EyeGazeChannel() {
                 </>
               ) : (
                 <>
-                  <Play className="h-3.5 w-3.5" />
+                  <Play className="h-3.5 w-3.5 text-mint" />
                   <span>Run Simulation</span>
                 </>
               )}
@@ -318,7 +331,7 @@ export function EyeGazeChannel() {
           </div>
         </div>
 
-        {/* OPEN SURFACE 3-Stage Diagrammatic Flow (ZERO outer card boxes!) */}
+        {/* OPEN SURFACE 3-Stage Diagrammatic Flow */}
         <div className="relative grid grid-cols-1 items-center gap-12 lg:grid-cols-12 lg:gap-4">
           {/* Continuous subtle horizontal flow line on desktop */}
           <svg
@@ -328,34 +341,35 @@ export function EyeGazeChannel() {
             className="pointer-events-none hidden lg:block absolute inset-x-0 top-1/2 -translate-y-1/2 h-24 w-full"
           >
             <line
-              x1="440"
+              x1="435"
               y1={vectorY}
               x2="560"
               y2="50"
-              stroke="#061814"
-              strokeOpacity="0.35"
-              strokeWidth="2"
+              stroke="#ECEFED"
+              strokeOpacity="0.28"
+              strokeWidth="1.75"
               strokeDasharray="6 6"
             />
             <line
               x1="560"
               y1="50"
-              x2="720"
+              x2="725"
               y2="50"
               stroke="#34D399"
-              strokeWidth="2.5"
+              strokeOpacity="0.85"
+              strokeWidth="2.25"
               strokeDasharray="6 6"
             />
           </svg>
 
-          {/* STAGE 1 (Left): Open Crosshair '+' AAC Grid directly on Smoke White */}
+          {/* STAGE 1 (Left): Borderless Tonal 3x3 AAC Matrix on #061814 */}
           <div className="relative lg:col-span-5">
-            <div className="mb-3 flex items-center justify-between font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-pine/55">
+            <div className="mb-3 flex items-center justify-between font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-cloud/55">
               <span>01 // Needs Matrix</span>
               <span>9 Everyday Needs</span>
             </div>
 
-            <div className="grid grid-cols-3">
+            <div className="grid grid-cols-3 gap-2">
               {GAZE_ITEMS.map((item, idx) => {
                 const Icon = item.icon;
                 const isLocked = idx === lockedIndex;
@@ -374,37 +388,34 @@ export function EyeGazeChannel() {
                       triggerBlink(idx);
                     }}
                     className={cn(
-                      "group relative flex min-h-[104px] flex-col items-center justify-center gap-2 px-2 py-4 text-center transition-all cursor-pointer",
-                      "border-b border-r border-pine/15",
-                      item.col === 2 && "border-r-0",
-                      item.row === 2 && "border-b-0",
-                      isConfirmed && "bg-mint text-pine",
-                      isLocked && !isConfirmed && "bg-pine text-cloud",
-                      !isLocked && !isConfirmed && "hover:bg-pine/5"
+                      "group relative flex min-h-[104px] flex-col items-center justify-center gap-2 rounded-2xl px-2 py-4 text-center transition-all duration-200 cursor-pointer",
+                      isConfirmed && "bg-mint text-pine scale-[1.02]",
+                      isLocked && !isConfirmed && "bg-pine-2 text-cloud",
+                      !isLocked && !isConfirmed && "bg-pine-1/65 text-cloud/82 hover:bg-pine-2/75 hover:text-cloud"
                     )}
                   >
                     {/* Tiny corner '+' crosshair mark */}
                     <span
                       aria-hidden="true"
                       className={cn(
-                        "pointer-events-none absolute right-1.5 top-1 font-mono text-[10px] leading-none",
+                        "pointer-events-none absolute right-2.5 top-2 font-mono text-[10px] leading-none transition-colors",
                         isConfirmed
                           ? "text-pine/70"
                           : isLocked
                           ? "text-mint"
-                          : "text-pine/30"
+                          : "text-cloud/22 group-hover:text-mint/60"
                       )}
                     >
                       +
                     </span>
                     <Icon
                       className={cn(
-                        "h-5 w-5 transition-transform group-hover:scale-110",
+                        "h-5 w-5 transition-transform duration-200 group-hover:scale-110",
                         isConfirmed
                           ? "text-pine"
                           : isLocked
                           ? "text-mint"
-                          : "text-pine/75"
+                          : "text-cloud/65 group-hover:text-mint"
                       )}
                     />
                     <span className="text-sm font-extrabold tracking-tight">
@@ -422,18 +433,20 @@ export function EyeGazeChannel() {
               <span
                 aria-hidden="true"
                 className={cn(
-                  "absolute inset-0 rounded-full border-2 border-pine/20",
-                  blinkActive ? "animate-ping bg-mint/25" : ""
+                  "absolute inset-0 rounded-full bg-pine-2/40 transition",
+                  blinkActive ? "animate-ping bg-mint/30" : ""
                 )}
               />
               <span
                 aria-hidden="true"
-                className="absolute inset-3 rounded-full border border-dashed border-pine/40"
+                className="absolute inset-3 rounded-full bg-pine-1/90"
               />
               <span
                 className={cn(
-                  "relative flex h-12 w-12 items-center justify-center rounded-full transition",
-                  blinkActive ? "bg-mint text-pine scale-110" : "bg-pine text-mint"
+                  "relative flex h-12 w-12 items-center justify-center rounded-full transition-all duration-200",
+                  blinkActive
+                    ? "bg-mint text-pine scale-110"
+                    : "bg-pine-3 text-mint"
                 )}
               >
                 <span className="h-3.5 w-3.5 rounded-full bg-current" />
@@ -441,13 +454,16 @@ export function EyeGazeChannel() {
             </div>
 
             <div className="text-center font-mono">
-              <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-pine/55">
+              <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-cloud/55">
                 02 // Optical Sensor
               </p>
-              <p className="mt-1 text-sm font-extrabold uppercase tracking-wider text-pine">
-                Lock: <span className="underline decoration-mint decoration-2 underline-offset-4">{activeItem.label}</span>
+              <p className="mt-1 text-sm font-extrabold uppercase tracking-wider text-cloud">
+                Lock:{" "}
+                <span className="text-mint underline decoration-mint/60 decoration-2 underline-offset-4">
+                  {activeItem.label}
+                </span>
               </p>
-              <p className="mt-1 text-[11px] font-semibold text-pine/60">
+              <p className="mt-1 text-[11px] font-semibold text-cloud/55">
                 X {xCoord} &nbsp;|&nbsp; Y {yCoord}
               </p>
             </div>
@@ -455,9 +471,9 @@ export function EyeGazeChannel() {
 
           {/* STAGE 3 (Right): Open Dot-Matrix Halftone Eye Canvas */}
           <div className="relative flex flex-col items-center lg:col-span-4">
-            <div className="mb-2 flex w-full max-w-[340px] items-center justify-between font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-pine/55">
+            <div className="mb-2 flex w-full max-w-[340px] items-center justify-between font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-cloud/55">
               <span>03 // Retina Vector</span>
-              <span className={blinkActive ? "text-pine font-extrabold" : ""}>
+              <span className={blinkActive ? "text-mint font-extrabold" : "text-cloud/65"}>
                 {blinkActive ? "BLINK" : "TRACKING"}
               </span>
             </div>
@@ -469,28 +485,28 @@ export function EyeGazeChannel() {
           </div>
         </div>
 
-        {/* Clean open confirmation readout line (no box!) */}
-        <div className="mt-10 flex min-h-[40px] flex-wrap items-center justify-center gap-3 border-t border-pine/15 pt-6 text-center">
+        {/* Clean open confirmation readout line */}
+        <div className="mt-12 flex min-h-[44px] flex-wrap items-center justify-center gap-3 rounded-full bg-pine-1/60 px-6 py-3 text-center">
           <Volume2
             className={cn(
               "h-4 w-4 shrink-0",
-              lastSpoken ? "text-pine" : "text-pine/40"
+              lastSpoken ? "text-mint" : "text-cloud/45"
             )}
           />
-          <p className="text-sm font-bold text-pine sm:text-base">
+          <p className="text-sm font-bold text-cloud sm:text-base">
             {lastSpoken ? (
               <>
-                <span className="text-pine/60 mr-2 font-mono text-xs uppercase tracking-wider">
+                <span className="mr-2 font-mono text-xs uppercase tracking-wider text-mint">
                   Spoken via Blink:
                 </span>
                 &ldquo;{lastSpoken}&rdquo;
               </>
             ) : (
-              <span className="text-pine/55">
+              <span className="text-cloud/65">
                 Hover a need or let the simulation run, then press{" "}
-                <strong className="text-pine">B</strong> or click{" "}
-                <strong className="text-pine">Blink to Select</strong> to speak
-                aloud.
+                <strong className="text-cloud">B</strong> or click{" "}
+                <strong className="text-mint">Blink to Select</strong> to speak
+                aloud &amp; trigger alerts.
               </span>
             )}
           </p>

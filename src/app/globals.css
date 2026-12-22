@@ -22,6 +22,9 @@
   --cloud-border: #cfd8d5;
 
   --pine: #061814;
+  --pine-1: #0b2821;
+  --pine-2: #11362c;
+  --pine-3: #1b4d3e;
 
   --mint: #34d399;
   --mint-hover: #34d399;
@@ -38,6 +41,9 @@
   --cloud-card: #ffffff;
   --cloud-border: #061814;
   --pine: #061814;
+  --pine-1: #0b2821;
+  --pine-2: #11362c;
+  --pine-3: #1b4d3e;
   --mint: #34d399;
   --mint-hover: #34d399;
   --mint-soft: #d1fae5;
@@ -48,6 +54,9 @@
   --color-cloud-card: var(--cloud-card);
   --color-cloud-border: var(--cloud-border);
   --color-pine: var(--pine);
+  --color-pine-1: var(--pine-1);
+  --color-pine-2: var(--pine-2);
+  --color-pine-3: var(--pine-3);
   --color-mint: var(--mint);
   --color-mint-hover: var(--mint-hover);
   --color-mint-soft: var(--mint-soft);
@@ -81,10 +90,10 @@ body {
 /* Tactile dot grid patterns unique to TapTalk's AAC tile world */
 .bg-pine-grid {
   background-image: radial-gradient(
-    rgba(246, 249, 248, 0.12) 1px,
+    rgba(236, 239, 237, 0.07) 1px,
     transparent 1px
   );
-  background-size: 22px 22px;
+  background-size: 30px 30px;
 }
 
 .bg-cloud-grid {
@@ -183,6 +192,20 @@ body {
   animation: silver-wave-active 0.85s ease-in-out infinite;
 }
 
+/* Smooth alert radar sweep */
+@keyframes radar-sweep {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-radar-sweep {
+  animation: radar-sweep 4.5s linear infinite;
+}
+
 /* Smooth ticker marquee */
 @keyframes marquee-scroll {
   from {
@@ -253,6 +276,7 @@ input[type="range"].taptalk-slider-light::-webkit-slider-thumb {
   .eq-bar,
   .silver-wave-bar,
   .silver-wave-ghost,
+  .animate-radar-sweep,
   .animate-marquee {
     animation: none !important;
   }

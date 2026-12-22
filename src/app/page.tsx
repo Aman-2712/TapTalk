@@ -55,25 +55,6 @@ export default function HomePage() {
                   </a>
                 </div>
               </div>
-
-              {/* Acoustic Proof Bar */}
-              <div className="mt-12 grid max-w-xl grid-cols-2 gap-4 border-t border-cloud/15 pt-7 sm:grid-cols-4">
-                {[
-                  { value: "₹0", label: "Free Core" },
-                  { value: "100%", label: "Offline Ready" },
-                  { value: "3", label: "Languages" },
-                  { value: "<100ms", label: "Local Speech" },
-                ].map((stat) => (
-                  <div key={stat.label} className="min-w-0">
-                    <p className="font-display text-2xl font-extrabold text-mint">
-                      {stat.value}
-                    </p>
-                    <p className="text-xs font-semibold text-cloud/75">
-                      {stat.label}
-                    </p>
-                  </div>
-                ))}
-              </div>
             </div>
 
             {/* Right Live 3D Particle Sphere Column */}
@@ -103,38 +84,72 @@ export default function HomePage() {
           <PricingSection />
         </div>
 
-        {/* 6. Deep Pine — Final CTA */}
-        <section className="bg-cloud pb-20">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="bg-pine-grid rounded-[32px] bg-pine px-6 py-14 text-center text-cloud shadow-[0_14px_0_0_#34D399] sm:px-12 sm:py-16">
-              <p className="font-display text-xs font-bold uppercase tracking-[0.22em] text-mint">
-                Ready To Demo Live
-              </p>
-              <h2 className="mx-auto mt-3 max-w-2xl font-display text-3xl font-extrabold tracking-tight sm:text-5xl">
-                Give every thought a voice.
+        {/* 6. Deep Pine — Asymmetric Final CTA Showcase */}
+        <section className="bg-pine-grid relative overflow-hidden bg-pine py-16 text-cloud sm:py-20">
+          <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-10 px-6 sm:px-10 lg:grid-cols-12 lg:gap-12 lg:px-8">
+            {/* Left Copy & CTA Column */}
+            <div className="space-y-6 lg:col-span-5">
+              <div className="inline-flex items-center gap-2 rounded-full border border-mint/40 bg-cloud/10 px-3.5 py-1.5">
+                <span className="h-2 w-2 rounded-full bg-mint" />
+                <span className="font-display text-[10px] font-bold uppercase tracking-[0.2em] text-mint">
+                  Ready To Demo Live
+                </span>
+              </div>
+
+              <h2 className="font-display text-3xl font-extrabold leading-[1.08] tracking-tight sm:text-5xl">
+                Give every thought a{" "}
+                <span className="text-mint">voice.</span>
               </h2>
-              <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-cloud/80 sm:text-base">
+
+              <p className="max-w-lg text-sm leading-relaxed text-cloud/80 sm:text-base">
                 Open the full-screen TapTalk communicator right now — switch
                 languages, test auto-scan, adjust speech pacing, and turn off
                 Wi-Fi to see offline mode in action.
               </p>
-              <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+
+              <div className="flex flex-col gap-3 pt-2 sm:flex-row sm:flex-wrap sm:items-center">
                 <Link
                   href="/board"
-                  className="inline-flex h-12 items-center gap-2 rounded-xl bg-mint px-7 text-sm font-extrabold text-pine transition hover:bg-mint-hover"
+                  className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-mint px-7 text-sm font-extrabold text-pine transition hover:bg-mint-hover sm:w-auto"
                 >
                   <span>Open Full Communicator</span>
                   <ArrowRight className="h-4 w-4" />
                 </Link>
-                <a
-                  href="https://github.com/Aman-2712/TapTalk"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex h-12 items-center gap-2 rounded-xl border-2 border-cloud/30 px-6 text-sm font-bold text-cloud transition hover:border-mint hover:text-mint"
+                <Link
+                  href="/register"
+                  className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl border-2 border-cloud/30 bg-transparent px-6 text-sm font-bold text-cloud transition hover:border-mint hover:text-mint sm:w-auto"
                 >
-                  <span>View GitHub Repo</span>
-                  <ArrowUpRight className="h-4 w-4" />
-                </a>
+                  <span>Create Demo Account</span>
+                </Link>
+              </div>
+            </div>
+
+            {/* Right Visual Column — Cohesive Pine/Mint Speaker Showcase */}
+            <div className="lg:col-span-7">
+              <div className="relative mx-auto overflow-hidden rounded-[28px] border border-mint/25 bg-[#061814] shadow-[0_14px_0_0_#34D399]">
+                <div className="relative aspect-[620/300] w-full">
+                  <img
+                    src="/voice-speaker.png"
+                    alt="Person speaking through a microphone with an editorial speech bubble"
+                    className="h-full w-full object-cover object-center"
+                  />
+                  {/* Soft edge vignette blending into Deep Pine (#061814) */}
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#061814]/40 via-transparent to-[#061814]/35"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-[#061814]/55 to-transparent"
+                  />
+
+                  {/* Crisp Speech Bubble Overlay positioned inside the illustrated bubble */}
+                  <div className="pointer-events-none absolute left-[51.5%] top-[8%] flex h-[35%] w-[27%] items-center justify-center p-1.5 text-center sm:p-2">
+                    <p className="font-display text-[10px] font-extrabold leading-[1.18] tracking-tight text-[#061814] sm:text-xs md:text-[13px] lg:text-[12px] xl:text-sm">
+                      Every thought deserves to be heard.
+                    </p>
+                  </div>
+                </div>
               </div>
             </div>
           </div>

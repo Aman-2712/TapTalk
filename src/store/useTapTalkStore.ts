@@ -9,6 +9,20 @@ import type {
   SpeechSettings,
 } from "@/types/aac";
 
+export type UserRole = "individual" | "caregiver" | "clinician";
+
+export interface TapTalkUser {
+  name: string;
+  email: string;
+  role: UserRole;
+}
+
+export interface AlertNeed {
+  label: string;
+  message: string;
+  triggeredAt: number;
+}
+
 interface TapTalkState {
   language: LanguageCode;
   activeCategoryId: string;
@@ -17,6 +31,8 @@ interface TapTalkState {
   isOnline: boolean;
   speech: SpeechSettings;
   accessibility: AccessibilityProfile;
+  user: TapTalkUser | null;
+  lastAlertNeed: AlertNeed | null;
   setLanguage: (lang: LanguageCode) => void;
   setActiveCategory: (id: string) => void;
   addToSentence: (card: AACCard) => void;
@@ -26,6 +42,9 @@ interface TapTalkState {
   setOnline: (online: boolean) => void;
   updateSpeech: (partial: Partial<SpeechSettings>) => void;
   updateAccessibility: (partial: Partial<AccessibilityProfile>) => void;
+  setUser: (user: TapTalkUser | null) => void;
+  logout: () => void;
+  triggerAlertNeed: (label: string, message: string) => void;
 }
 
 export const useTapTalkStore = create<TapTalkState>()(
@@ -52,6 +71,8 @@ export const useTapTalkStore = create<TapTalkState>()(
         scanIntervalMs: 1400,
         highVisibilityFocus: true,
       },
+      user: null,
+      lastAlertNeed: null,
       setLanguage: (language) => set({ language }),
       setActiveCategory: (activeCategoryId) => set({ activeCategoryId }),
       addToSentence: (card) =>
@@ -67,6 +88,16 @@ export const useTapTalkStore = create<TapTalkState>()(
         set((state) => ({
           accessibility: { ...state.accessibility, ...partial },
         })),
+      setUser: (user) => set({ user }),
+      logout: () => set({ user: null }),
+      triggerAlertNeed: (label, message) =>
+        set({
+          lastAlertNeed: {
+            label,
+            message,
+            triggeredAt: Date.now(),
+          },
+        }),
     }),
     {
       name: "taptalk-settings-v1",
@@ -74,6 +105,7 @@ export const useTapTalkStore = create<TapTalkState>()(
         language: state.language,
         speech: state.speech,
         accessibility: state.accessibility,
+        user: state.user,
       }),
     }
   )
