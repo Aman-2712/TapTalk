@@ -294,7 +294,7 @@ export function EyeGazeChannel() {
           <div className="max-w-2xl space-y-3">
             <span className="inline-flex items-center gap-2 font-display text-xs font-extrabold uppercase tracking-[0.2em] text-mint">
               <Eye className="h-4 w-4 text-mint" />
-              Eye-Contact &amp; Blink Channel
+              Eye-Gaze Demo Simulation
             </span>
             <h2
               id="eye-gaze-heading"
