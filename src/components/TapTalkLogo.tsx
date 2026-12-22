@@ -57,16 +57,15 @@ export function TapTalkLogo({
             Talk
           </span>
         </span>
-        {showTagline && (
-          <span
-            className={cn(
-              "mt-1.5 font-display text-[10px] font-bold uppercase tracking-[0.22em]",
-              inverted ? "text-cloud/70" : "text-pine/65"
-            )}
-          >
-            Assistive Communication
-          </span>
-        )}
+        <span
+          className={cn(
+            "font-sans font-semibold tracking-[0.06em] whitespace-nowrap",
+            showTagline ? "mt-2 text-xs" : "mt-1 text-[9px] sm:text-[10px]",
+            inverted ? "text-cloud/65" : "text-pine/60"
+          )}
+        >
+          Powered By Blink
+        </span>
       </span>
     </span>
   );
