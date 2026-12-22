@@ -68,9 +68,9 @@ const PLANS: Plan[] = [
     name: "Family Pro",
     tagline:
       "Personalized multi-device communication with home-radius caregiver alerts and custom cards.",
-    monthly: 149,
-    annual: 119,
-    annualTotal: 1428,
+    monthly: 150,
+    annual: 120,
+    annualTotal: 1440,
     annualSavings: 360,
     featured: true,
     badge: "Most Popular",
@@ -105,9 +105,9 @@ const PLANS: Plan[] = [
     name: "Clinic & School",
     tagline:
       "Multi-patient SaaS command center built for SLPs, rehabilitation wards, and schools.",
-    monthly: 1999,
-    annual: 1599,
-    annualTotal: 19188,
+    monthly: 2000,
+    annual: 1600,
+    annualTotal: 19200,
     annualSavings: 4800,
     featured: false,
     cta: "Request Clinic Plan",
@@ -323,7 +323,17 @@ export function PricingSection({
                       plan.featured ? "border-cloud/12" : "border-pine/10"
                     )}
                   >
-                    <div className="flex items-baseline gap-2">
+                    <div className="flex flex-wrap items-baseline gap-2">
+                      {showSavings && (
+                        <span
+                          className={cn(
+                            "text-lg font-bold line-through",
+                            plan.featured ? "text-cloud/40" : "text-pine/35"
+                          )}
+                        >
+                          ₹{plan.monthly.toLocaleString("en-IN")}
+                        </span>
+                      )}
                       <span className="font-display text-4xl font-extrabold tracking-tight sm:text-[2.65rem]">
                         ₹{price.toLocaleString("en-IN")}
                       </span>
@@ -347,8 +357,8 @@ export function PricingSection({
                               : "bg-pine-3/10 text-pine-3"
                           )}
                         >
-                          ₹{plan.annualTotal.toLocaleString("en-IN")}/yr · Save ₹
-                          {plan.annualSavings.toLocaleString("en-IN")}/yr
+                          ₹{plan.annualTotal.toLocaleString("en-IN")} billed yearly · Save ₹
+                          {plan.annualSavings.toLocaleString("en-IN")}/yr (20% off)
                         </span>
                       ) : plan.monthly > 0 ? (
                         <span
@@ -357,7 +367,8 @@ export function PricingSection({
                             plan.featured ? "text-cloud/55" : "text-pine/55"
                           )}
                         >
-                          Billed monthly · cancel anytime
+                          ₹{(plan.monthly * 12).toLocaleString("en-IN")}/yr monthly · Save ₹
+                          {plan.annualSavings.toLocaleString("en-IN")}/yr on Annual
                         </span>
                       ) : (
                         <span className="font-mono text-[10px] font-semibold text-pine-3">
