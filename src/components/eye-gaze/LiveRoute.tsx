@@ -36,6 +36,7 @@ import type { EyeGazeSample, TrackingEyeMode } from "@/lib/eye-gaze/tracker";
 import { useEyeGazeCamera } from "@/lib/eye-gaze/useEyeGazeCamera";
 import { DEFAULT_REPEAT_SECONDS } from "@/lib/alertEngine";
 import {
+  DEFAULT_EMERGENCY_CONTACTS,
   db,
   ensureDatabaseSeeded,
   getLatestValidEyeGazeProfile,
@@ -54,10 +55,11 @@ import type {
 
 const LANGUAGES: LanguageCode[] = ["en", "te", "hi"];
 const REPEAT_STORAGE_KEY = "taptalk-alert-repeat";
-const DEADZONE_PX = 10;
-const BLINK_SCORE_THRESHOLD = 0.46;
-const BLINK_OPEN_RATIO_THRESHOLD = 0.065;
-const BLINK_MIN_HOLD_MS = 140;
+const DEADZONE_PX = 22;
+const MEDIAN_WINDOW = 5;
+const BLINK_SCORE_THRESHOLD = 0.38;
+const BLINK_MIN_HOLD_MS = 90;
+const LOCK_GRACE_MS = 450;
 
 const CATEGORY_ICONS = {
   HeartHandshake,
@@ -136,22 +138,36 @@ function getActiveGazeInput(
 
 function isSelectedEyeBlinking(
   sample: EyeGazeSample,
-  mode: TrackingEyeMode
+  mode: TrackingEyeMode,
+  baselineOpenRatio: number
 ): boolean {
+  const adaptiveRatioCut = Math.max(0.055, baselineOpenRatio * 0.6);
   const leftBlink =
     sample.leftBlinkScore > BLINK_SCORE_THRESHOLD ||
-    (sample.leftX !== null && sample.leftOpenRatio < BLINK_OPEN_RATIO_THRESHOLD);
+    (sample.leftX !== null && sample.leftOpenRatio < adaptiveRatioCut);
   const rightBlink =
     sample.rightBlinkScore > BLINK_SCORE_THRESHOLD ||
-    (sample.rightX !== null && sample.rightOpenRatio < BLINK_OPEN_RATIO_THRESHOLD);
+    (sample.rightX !== null && sample.rightOpenRatio < adaptiveRatioCut);
 
   if (mode === "left") return leftBlink;
   if (mode === "right") return rightBlink;
   if (mode === "squint-single") {
     return sample.leftOpenRatio >= sample.rightOpenRatio ? leftBlink : rightBlink;
   }
-  // Head pose (dual squint): intentional blink of both eyes confirms
   return leftBlink && rightBlink;
+}
+
+function getModeLabel(mode: TrackingEyeMode): string {
+  switch (mode) {
+    case "left":
+      return "Left-Eye Precision + Blink";
+    case "right":
+      return "Right-Eye Precision + Blink";
+    case "squint-single":
+      return "Squint-Safe Dominant Eye";
+    case "head-pose":
+      return "Dual-Squint Head-Pose Steering";
+  }
 }
 
 export function LiveRoute() {
@@ -206,14 +222,17 @@ export function LiveRoute() {
   const lastActivatedAtRef = useRef(Number.NEGATIVE_INFINITY);
   const activationLatchRef = useRef<string | null>(null);
   const lastLockedCardRef = useRef<string | null>(null);
+  const lastLockedAtRef = useRef<number>(0);
+  const baselineOpenRef = useRef<number>(0.12);
+  const medianWindowRef = useRef<{ x: number; y: number }[]>([]);
   const smoothedPosRef = useRef<{ x: number; y: number } | null>(null);
   const headOriginRef = useRef<{ yaw: number; pitch: number } | null>(null);
   const gazeFilterXRef = useRef<OneEuroFilter | null>(null);
   const gazeFilterYRef = useRef<OneEuroFilter | null>(null);
   if (!gazeFilterXRef.current)
-    gazeFilterXRef.current = new OneEuroFilter(0.65, 0.008, 1.0);
+    gazeFilterXRef.current = new OneEuroFilter(0.38, 0.004, 1.0);
   if (!gazeFilterYRef.current)
-    gazeFilterYRef.current = new OneEuroFilter(0.65, 0.008, 1.0);
+    gazeFilterYRef.current = new OneEuroFilter(0.38, 0.004, 1.0);
 
   useEffect(() => {
     try {
@@ -240,9 +259,14 @@ export function LiveRoute() {
           return;
         }
         setProfile(latestProfile);
+        if (latestProfile.recommendedMode) {
+          setEyeMode(latestProfile.recommendedMode);
+        }
         setCategories(savedCategories);
         setCards(savedCards);
-        setContacts(savedContacts);
+        setContacts(
+          savedContacts.length ? savedContacts : DEFAULT_EMERGENCY_CONTACTS
+        );
         setProfileChecked(true);
       } catch (error) {
         if (active) {
@@ -324,16 +348,28 @@ export function LiveRoute() {
       return;
     }
 
-    // 1. Detect single-eye (or dual-squint) blink independently!
-    const blinkingNow = isSelectedEyeBlinking(sample, eyeMode);
+    // 1. Update rolling open-eye baseline & detect intentional blink independently
+    const openCandidate = Math.max(sample.leftOpenRatio, sample.rightOpenRatio);
+    if (openCandidate > 0.07 && sample.leftBlinkScore < 0.28 && sample.rightBlinkScore < 0.28) {
+      baselineOpenRef.current = baselineOpenRef.current * 0.9 + openCandidate * 0.1;
+    }
+
+    const blinkingNow = isSelectedEyeBlinking(
+      sample,
+      eyeMode,
+      baselineOpenRef.current
+    );
     if (blinkingNow) {
       if (blinkStartRef.current === null) blinkStartRef.current = sample.timestamp;
       const heldMs = sample.timestamp - blinkStartRef.current;
       const isValidBlink = heldMs >= BLINK_MIN_HOLD_MS;
       setBlinkDetected(isValidBlink);
 
-      // Confirm the LOCKED tile immediately on intentional blink!
-      const lockedId = lastLockedCardRef.current;
+      // Keep lock valid across brief blink transitions
+      const lockedId =
+        performance.now() - lastLockedAtRef.current < 2500
+          ? lastLockedCardRef.current
+          : null;
       if (
         confirmMode === "blink" &&
         isValidBlink &&
@@ -343,26 +379,17 @@ export function LiveRoute() {
       ) {
         const lockedCard = visibleCards.find((c) => c.id === lockedId);
         if (lockedCard) {
-          const label =
-            eyeMode === "left"
-              ? "Left-Eye Blink"
-              : eyeMode === "right"
-              ? "Right-Eye Blink"
-              : eyeMode === "squint-single"
-              ? "Single-Eye Blink"
-              : "Head-Pose Blink";
-          activateCard(lockedCard, label);
+          activateCard(lockedCard, getModeLabel(eyeMode));
           blinkStartRef.current = null;
         }
       }
-      // Keep the gaze cursor frozen cleanly on the locked tile while blinking!
       return;
     } else {
       blinkStartRef.current = null;
       setBlinkDetected(false);
     }
 
-    // 2. Compute raw screen coordinate based on active eye mode
+    // 2. Compute raw screen coordinate based on auto-detected algorithm mode
     let rawX: number;
     let rawY: number;
 
@@ -372,13 +399,12 @@ export function LiveRoute() {
       }
       const dx = sample.headYaw - headOriginRef.current.yaw;
       const dy = sample.headPitch - headOriginRef.current.pitch;
-      // Mirrored X so turning your head left moves the cursor left on screen!
       const normX = 0.5 - dx * 3.8;
       const normY = 0.5 + dy * 4.2;
       rawX = Math.max(0, Math.min(window.innerWidth, normX * window.innerWidth));
       rawY = Math.max(0, Math.min(window.innerHeight, normY * window.innerHeight));
     } else {
-      if (sample.quality < 0.42 || sample.headMovement) return;
+      if (sample.quality < 0.35 || sample.headMovement) return;
       const input = getActiveGazeInput(sample, eyeMode);
       if (!input) return;
       const mapped = mapGazeToScreen(profile.mapping, input);
@@ -386,9 +412,19 @@ export function LiveRoute() {
       rawY = Math.max(0, Math.min(window.innerHeight, mapped.y * window.innerHeight));
     }
 
-    // 3. RealEye-smooth One-Euro + micro-saccade deadzone
-    const fx = gazeFilterXRef.current!.filter(rawX, sample.timestamp);
-    const fy = gazeFilterYRef.current!.filter(rawY, sample.timestamp);
+    // 3. 5-frame sliding median + One-Euro + 22px micro-saccade deadzone
+    medianWindowRef.current.push({ x: rawX, y: rawY });
+    if (medianWindowRef.current.length > MEDIAN_WINDOW) {
+      medianWindowRef.current.shift();
+    }
+    const xs = [...medianWindowRef.current].map((p) => p.x).sort((a, b) => a - b);
+    const ys = [...medianWindowRef.current].map((p) => p.y).sort((a, b) => a - b);
+    const mid = Math.floor(xs.length / 2);
+    const medX = xs[mid];
+    const medY = ys[mid];
+
+    const fx = gazeFilterXRef.current!.filter(medX, sample.timestamp);
+    const fy = gazeFilterYRef.current!.filter(medY, sample.timestamp);
     const prev = smoothedPosRef.current;
     let x = fx;
     let y = fy;
@@ -400,13 +436,15 @@ export function LiveRoute() {
     }
     setGazePosition({ x, y });
 
-    // 4. Hit-test divided grid cell
+    // 4. Hit-test divided grid cell with lock grace period
     const bounds = gridRef.current.getBoundingClientRect();
     if (x < bounds.left || x >= bounds.right || y < bounds.top || y >= bounds.bottom) {
-      dwellStartRef.current = null;
-      activationLatchRef.current = null;
-      setFocusedCardId(null);
-      setDwellProgress(0);
+      if (performance.now() - lastLockedAtRef.current > LOCK_GRACE_MS) {
+        dwellStartRef.current = null;
+        activationLatchRef.current = null;
+        setFocusedCardId(null);
+        setDwellProgress(0);
+      }
       return;
     }
 
@@ -418,13 +456,27 @@ export function LiveRoute() {
       : undefined;
 
     if (!card) {
-      dwellStartRef.current = null;
-      setFocusedCardId(null);
-      setDwellProgress(0);
+      if (performance.now() - lastLockedAtRef.current > LOCK_GRACE_MS) {
+        dwellStartRef.current = null;
+        setFocusedCardId(null);
+        setDwellProgress(0);
+      }
       return;
     }
 
+    // Gentle magnetic snap (25%) toward the locked cell center for ultra-calm stability
+    if (button) {
+      const rect = button.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      setGazePosition({
+        x: x * 0.75 + cx * 0.25,
+        y: y * 0.75 + cy * 0.25,
+      });
+    }
+
     lastLockedCardRef.current = card.id;
+    lastLockedAtRef.current = performance.now();
     setFocusedCardId(card.id);
 
     if (confirmMode === "blink") {
@@ -736,39 +788,25 @@ export function LiveRoute() {
                 )}
               </div>
 
-              {/* Eye Mode Selector (Single Eye / Squint / Head Pose) */}
-              <div className="space-y-2 border-t border-cloud/15 pt-3">
+              {/* Auto-Adapted Algorithm Profile (trained automatically during calibration) */}
+              <div className="space-y-1.5 border-t border-cloud/15 pt-3">
                 <div className="flex items-center justify-between">
                   <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-cloud/60">
-                    Active Eye Mode
+                    Auto-Adapted Engine
                   </span>
-                  <span className="font-mono text-[10px] font-bold text-mint">
-                    Single-Eye Ready
+                  <span className="rounded-full bg-mint/20 px-2 py-0.5 font-mono text-[9px] font-extrabold uppercase text-mint">
+                    Algorithm Selected
                   </span>
                 </div>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {EYE_MODES.map((m) => {
-                    const active = eyeMode === m.id;
-                    return (
-                      <button
-                        key={m.id}
-                        type="button"
-                        onClick={() => setEyeMode(m.id)}
-                        title={m.shortDesc}
-                        className={`cursor-pointer rounded-xl px-2.5 py-2 text-left text-xs font-bold transition ${
-                          active
-                            ? "bg-mint text-pine"
-                            : "bg-pine-2/80 text-cloud/85 hover:bg-pine-3"
-                        }`}
-                      >
-                        {m.label}
-                      </button>
-                    );
-                  })}
+                <div className="rounded-xl bg-pine-2/80 px-3 py-2.5">
+                  <p className="text-xs font-extrabold text-mint">
+                    {getModeLabel(eyeMode)}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-cloud/70">
+                    Center-camera tracking trained to your eye openness &amp;
+                    blink pattern during calibration.
+                  </p>
                 </div>
-                <p className="text-[11px] text-cloud/65">
-                  {EYE_MODES.find((m) => m.id === eyeMode)?.shortDesc}
-                </p>
               </div>
 
               {/* Confirm Method Toggle */}

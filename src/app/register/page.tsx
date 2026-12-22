@@ -156,31 +156,57 @@ export default function RegisterPage() {
         <main className="flex flex-1 items-center justify-center py-8 sm:py-12">
           <div className="grid w-full max-w-4xl overflow-hidden rounded-3xl border border-[#184438] bg-[#0B2821] shadow-2xl shadow-black/40 lg:grid-cols-12">
             {/* Left info panel */}
-            <section className="flex flex-col justify-between bg-[#08201A] p-7 sm:p-9 lg:col-span-5 lg:border-r lg:border-[#184438]">
-              <div className="space-y-5">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#34D399]/35 bg-[#123A30] px-3 py-1 text-xs font-bold text-[#34D399]">
-                  <ShieldCheck className="h-3.5 w-3.5" />
-                  <span>Private Local Profile</span>
-                </span>
+            <section className="relative flex flex-col justify-between overflow-hidden bg-[#08201A] p-7 sm:p-9 lg:col-span-5 lg:border-r lg:border-[#184438]">
+              <div className="pointer-events-none absolute -left-20 -top-20 h-56 w-56 rounded-full bg-[#34D399]/10 blur-3xl" />
+
+              <div className="relative space-y-5">
+                <div className="flex items-center gap-3">
+                  <img
+                    src="/logo-emblem-dark.png"
+                    alt="TapTalk Emblem"
+                    className="h-11 w-11 rounded-2xl border border-[#1E4D40] bg-[#0B2821] p-1.5 object-contain"
+                  />
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[#34D399]/35 bg-[#123A30] px-3 py-1 text-xs font-bold text-[#34D399]">
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    <span>TapTalk — Powered By Blink</span>
+                  </span>
+                </div>
                 <h1 className="font-display text-3xl font-extrabold leading-tight tracking-tight text-[#ECEFED]">
-                  Create your TapTalk profile
+                  Create your <span className="text-[#34D399]">adaptive</span>{" "}
+                  profile
                 </h1>
                 <p className="text-sm leading-relaxed text-[#ECEFED]/75">
-                  Choose a role to tailor your assistive communication
-                  experience. Your demo profile stays right in your browser—no
-                  external account required.
+                  Choose a role to tailor your assistive workspace. Your camera
+                  calibration, custom emotion tiles, and 4–6 emergency contacts
+                  stay saved offline on this device.
                 </p>
+
+                <div className="grid grid-cols-1 gap-2 pt-1 text-xs">
+                  <div className="rounded-2xl border border-[#1E4D40] bg-[#0B2821]/85 px-3.5 py-2.5">
+                    <p className="font-extrabold text-[#34D399]">
+                      1. Calibrate Once
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-[#ECEFED]/65">
+                      BLINK detects single-eye, squint, or head-pose mode.
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-[#1E4D40] bg-[#0B2821]/85 px-3.5 py-2.5">
+                    <p className="font-extrabold text-[#34D399]">
+                      2. Speak &amp; Alert Instantly
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-[#ECEFED]/65">
+                      Look, blink, speak in 3 languages &amp; trigger 5s/10s
+                      caregiver alarms.
+                    </p>
+                  </div>
+                </div>
               </div>
 
-              <div className="mt-8 rounded-2xl border border-[#184438] bg-[#0B2821] p-4 text-xs leading-relaxed text-[#ECEFED]/75">
-                <p className="font-bold text-[#34D399]">Hackathon Demo Note</p>
+              <div className="relative mt-6 rounded-2xl border border-[#184438] bg-[#0B2821] p-4 text-xs leading-relaxed text-[#ECEFED]/75">
+                <p className="font-bold text-[#34D399]">Local-First Profile</p>
                 <p className="mt-1">
-                  Registered accounts are saved under{" "}
-                  <code className="rounded bg-[#123A30] px-1.5 py-0.5 text-[#ECEFED]">
-                    taptalk-demo-users
-                  </code>{" "}
-                  in localStorage so you can test sign-out and sign-in across
-                  reloads.
+                  Saved in IndexedDB &amp; localStorage — works offline with
+                  optional FastAPI Expert Systems sync.
                 </p>
               </div>
             </section>

@@ -113,6 +113,11 @@ export function CalibrationRoute() {
   const verificationObservationsRef = useRef<VerificationObservation[]>([]);
   const viewportRef = useRef({ width: 0, height: 0 });
   const cameraDeviceIdRef = useRef<string | null>(null);
+  const eyeStatsRef = useRef<{ leftSum: number; rightSum: number; count: number }>({
+    leftSum: 0,
+    rightSum: 0,
+    count: 0,
+  });
   const aliveRef = useRef(true);
   const successTimerRef = useRef<number | null>(null);
 
@@ -231,11 +236,24 @@ export function CalibrationRoute() {
       setSaving(true);
       try {
         if (!mapping) throw new Error("The verified gaze mapping is unavailable.");
+        const { leftSum, rightSum, count } = eyeStatsRef.current;
+        const avgLeft = count > 0 ? leftSum / count : 0.12;
+        const avgRight = count > 0 ? rightSum / count : 0.12;
+        const recommendedMode: EyeGazeProfile["recommendedMode"] =
+          avgLeft < 0.055 && avgRight < 0.055
+            ? "head-pose"
+            : Math.abs(avgLeft - avgRight) > 0.025
+            ? "squint-single"
+            : avgLeft >= avgRight
+            ? "left"
+            : "right";
+
         const profile: EyeGazeProfile = {
           id: crypto.randomUUID(),
           valid: true,
           mapping,
           verification: result,
+          recommendedMode,
           viewport: viewportRef.current,
           gridSize: useTapTalkStore.getState().accessibility.gridSize,
           cameraDeviceId: cameraDeviceIdRef.current,
@@ -314,6 +332,9 @@ export function CalibrationRoute() {
     }
 
     collector.samples.push(observation);
+    eyeStatsRef.current.leftSum += sample.leftOpenRatio;
+    eyeStatsRef.current.rightSum += sample.rightOpenRatio;
+    eyeStatsRef.current.count += 1;
     setSampleCount(collector.samples.length);
     setMessage("Stable gaze detected. Keep looking at the target.");
     if (collector.samples.length < EYE_GAZE_CONFIG.samplesPerTarget) return;

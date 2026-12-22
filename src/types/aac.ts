@@ -93,6 +93,7 @@ export interface EyeGazeProfile {
   valid: boolean;
   mapping: EyeGazeAffineMapping;
   verification: EyeGazeVerificationResults;
+  recommendedMode?: "left" | "right" | "squint-single" | "head-pose";
   viewport: {
     width: number;
     height: number;

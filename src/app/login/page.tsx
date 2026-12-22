@@ -136,43 +136,58 @@ export default function LoginPage() {
               <div className="pointer-events-none absolute -left-20 -top-20 h-56 w-56 rounded-full bg-[#34D399]/10 blur-3xl" />
 
               <div className="relative space-y-5">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#34D399]/35 bg-[#123A30] px-3 py-1 text-xs font-bold text-[#34D399]">
-                  <Sparkles className="h-3.5 w-3.5" />
-                  <span>TapTalk — Powered By Blink</span>
-                </span>
+                <div className="flex items-center gap-3">
+                  <img
+                    src="/logo-emblem-dark.png"
+                    alt="TapTalk Emblem"
+                    className="h-11 w-11 rounded-2xl border border-[#1E4D40] bg-[#0B2821] p-1.5 object-contain"
+                  />
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[#34D399]/35 bg-[#123A30] px-3 py-1 text-xs font-bold text-[#34D399]">
+                    <Sparkles className="h-3.5 w-3.5" />
+                    <span>TapTalk — Powered By Blink</span>
+                  </span>
+                </div>
                 <h1 className="font-display text-3xl font-extrabold leading-tight tracking-tight text-[#ECEFED]">
                   Welcome back to your{" "}
                   <span className="text-[#34D399]">adaptive</span> voice studio
                 </h1>
                 <p className="text-sm leading-relaxed text-[#ECEFED]/75">
-                  Jump straight into single-eye blink tracking, head-pose
-                  steering, multilingual AAC boards, and emergency caregiver
-                  alerts.
+                  Calibrate once and let BLINK auto-adapt to single-eye, squint,
+                  or head-pose tracking — with multilingual speech and instant
+                  caregiver alarms.
                 </p>
 
-                {/* Compact Live Feature Pills */}
-                <div className="grid grid-cols-1 gap-2 pt-2">
+                {/* Live Capability Cards */}
+                <div className="grid grid-cols-1 gap-2.5 pt-2">
                   {[
                     {
-                      title: "Single-Eye & Squint Safe",
-                      sub: "Left eye, right eye, or dual-squint head pose",
+                      badge: "AUTO-ADAPT",
+                      title: "Single-Eye, Squint & Head Pose",
+                      sub: "Camera detects your natural eye & blink profile automatically",
                     },
                     {
-                      title: "RealEye-Smooth Gaze Lock",
-                      sub: "Dual One-Euro filter + blink-to-confirm tiles",
+                      badge: "REAL-TIME",
+                      title: "5-Frame Median + One-Euro Gaze",
+                      sub: "Steady cursor lock with intentional blink confirmation",
                     },
                     {
-                      title: "5s / 10s Emergency Dispatch",
-                      sub: "4 demo contacts + 2 slots & Shake-to-Stop",
+                      badge: "ALARM",
+                      title: "5s / 10s Siren + Shake-to-Stop",
+                      sub: "Broadcasts to 4 demo contacts + 2 custom numbers",
                     },
                   ].map((item) => (
                     <div
                       key={item.title}
-                      className="rounded-2xl border border-[#1E4D40]/90 bg-[#0B2821]/80 px-3.5 py-2.5 transition hover:border-[#34D399]/40"
+                      className="rounded-2xl border border-[#1E4D40]/90 bg-[#0B2821]/85 px-3.5 py-2.5 transition hover:border-[#34D399]/50"
                     >
-                      <p className="text-xs font-extrabold text-[#ECEFED]">
-                        {item.title}
-                      </p>
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-xs font-extrabold text-[#ECEFED]">
+                          {item.title}
+                        </p>
+                        <span className="rounded bg-[#123A30] px-1.5 py-0.5 font-mono text-[9px] font-bold text-[#34D399]">
+                          {item.badge}
+                        </span>
+                      </div>
                       <p className="mt-0.5 text-[11px] text-[#ECEFED]/60">
                         {item.sub}
                       </p>
