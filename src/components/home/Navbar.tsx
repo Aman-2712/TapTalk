@@ -5,12 +5,9 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   ArrowUpRight,
-  Contrast,
   LogIn,
   LogOut,
   Menu,
-  Wifi,
-  WifiOff,
   X,
 } from "lucide-react";
 import { TapTalkLogo } from "@/components/TapTalkLogo";
@@ -34,13 +31,8 @@ function getInitials(name: string): string {
 export function Navbar() {
   const pathname = usePathname();
   const isHome = pathname === "/";
-  const isOnline = useTapTalkStore((state) => state.isOnline);
-  const contrast = useTapTalkStore((state) => state.accessibility.contrast);
   const user = useTapTalkStore((state) => state.user);
   const logout = useTapTalkStore((state) => state.logout);
-  const updateAccessibility = useTapTalkStore(
-    (state) => state.updateAccessibility
-  );
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -101,65 +93,6 @@ export function Navbar() {
 
         {/* Right Actions */}
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          <span
-            className={cn(
-              "hidden items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold lg:inline-flex whitespace-nowrap",
-              isHome
-                ? isOnline
-                  ? "border-white/15 bg-white/8 text-[#ECEFED] backdrop-blur-sm"
-                  : "border-mint/50 bg-[#061814]/80 text-[#ECEFED]"
-                : isOnline
-                  ? "border-cloud-border bg-cloud-card text-pine"
-                  : "border-pine bg-pine text-cloud"
-            )}
-            title={
-              isOnline
-                ? "Connected — offline cache ready"
-                : "Offline mode active — running locally"
-            }
-          >
-            {isOnline ? (
-              <Wifi
-                className={cn(
-                  "h-3.5 w-3.5",
-                  isHome ? "text-mint" : "text-pine"
-                )}
-              />
-            ) : (
-              <WifiOff className="h-3.5 w-3.5 text-mint" />
-            )}
-            <span>{isOnline ? "Offline Ready" : "Offline Active"}</span>
-          </span>
-
-          <button
-            type="button"
-            onClick={() =>
-              updateAccessibility({
-                contrast: contrast === "standard" ? "high" : "standard",
-              })
-            }
-            aria-label={
-              contrast === "high"
-                ? "Switch to standard contrast"
-                : "Switch to high contrast"
-            }
-            title={
-              contrast === "high" ? "High Contrast: ON" : "High Contrast: OFF"
-            }
-            className={cn(
-              "inline-flex h-10 w-10 items-center justify-center rounded-xl border transition cursor-pointer sm:h-11 sm:w-11",
-              contrast === "high"
-                ? isHome
-                  ? "border-mint bg-mint text-pine"
-                  : "border-pine bg-pine text-mint"
-                : isHome
-                  ? "border-white/15 bg-white/8 text-[#ECEFED] hover:border-mint/60 hover:bg-white/15"
-                  : "border-cloud-border bg-cloud-card text-pine hover:border-pine"
-            )}
-          >
-            <Contrast className="h-4 w-4" />
-          </button>
-
           {currentUser ? (
             <div className="hidden items-center gap-1.5 sm:inline-flex">
               <span

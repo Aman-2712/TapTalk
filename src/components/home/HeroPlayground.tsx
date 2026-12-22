@@ -7,9 +7,9 @@ import { speakText, stopSpeaking } from "@/lib/speech";
 const WELCOME_PHRASE = "Welcome to TapTalk";
 const PARTICLE_COUNT = 1650;
 
-const AMBER_PALETTE = ["#FACC15", "#F59E0B", "#FDE68A", "#EA580C"] as const;
-const SILVER_PALETTE = ["#ECEFED", "#CBD5E1", "#94A3B8"] as const;
-const ALL_COLORS = [...AMBER_PALETTE, ...SILVER_PALETTE] as const;
+const MINT_PALETTE = ["#34D399", "#6EE7B7", "#A7F3D0", "#1B4D3E"] as const;
+const SMOKE_PALETTE = ["#ECEFED", "#D1FAE5", "#B7CCC4"] as const;
+const ALL_COLORS = [...MINT_PALETTE, ...SMOKE_PALETTE] as const;
 
 interface SphereParticle {
   x: number;
@@ -68,9 +68,9 @@ function buildFibonacciSphere(count: number): SphereParticle[] {
     const hash2 = Math.sin(i * 39.3468 + 11.135) * 24634.6345;
     const rand2 = hash2 - Math.floor(hash2);
 
-    // Smooth hemisphere split: golden-amber top, silver-white bottom
+    // Smooth hemisphere split: Fresh Mint/Pine top, Smoke White/Sage bottom
     const seamBand = 0.08;
-    const isAmber =
+    const isMint =
       y > seamBand
         ? true
         : y < -seamBand
@@ -78,20 +78,20 @@ function buildFibonacciSphere(count: number): SphereParticle[] {
           : rand < (y + seamBand) / (seamBand * 2);
 
     let colorIndex: number;
-    if (isAmber) {
+    if (isMint) {
       if (y > 0.65) {
-        colorIndex = rand2 < 0.45 ? 2 : rand2 < 0.85 ? 0 : 1; // bright gold crown
+        colorIndex = rand2 < 0.45 ? 2 : rand2 < 0.85 ? 0 : 1; // bright mint crown
       } else if (y < 0.22) {
-        colorIndex = rand2 < 0.35 ? 3 : rand2 < 0.72 ? 1 : 0; // warm ember edge
+        colorIndex = rand2 < 0.35 ? 3 : rand2 < 0.72 ? 1 : 0; // deep pine seam
       } else {
-        colorIndex = Math.floor(rand2 * AMBER_PALETTE.length);
+        colorIndex = Math.floor(rand2 * MINT_PALETTE.length);
       }
     } else {
-      const silverOffset = AMBER_PALETTE.length;
+      const smokeOffset = MINT_PALETTE.length;
       if (y < -0.55) {
-        colorIndex = silverOffset + (rand2 < 0.55 ? 0 : 1);
+        colorIndex = smokeOffset + (rand2 < 0.55 ? 0 : 1);
       } else {
-        colorIndex = silverOffset + Math.floor(rand2 * SILVER_PALETTE.length);
+        colorIndex = smokeOffset + Math.floor(rand2 * SMOKE_PALETTE.length);
       }
     }
 
@@ -193,8 +193,8 @@ export function HeroPlayground() {
         cy - radius * 0.25,
         radius * 1.12
       );
-      topGlow.addColorStop(0, "rgba(250, 204, 21, 0.22)");
-      topGlow.addColorStop(0.45, "rgba(245, 158, 11, 0.08)");
+      topGlow.addColorStop(0, "rgba(52, 211, 153, 0.22)");
+      topGlow.addColorStop(0.45, "rgba(27, 77, 62, 0.12)");
       topGlow.addColorStop(1, "rgba(6, 24, 20, 0)");
       ctx.fillStyle = topGlow;
       ctx.fillRect(0, 0, width, height);
