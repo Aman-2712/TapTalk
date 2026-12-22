@@ -114,24 +114,28 @@ export function AlertDispatchOverlay({
   useEffect(() => {
     if (!alert || calmedBy) return;
 
+    let remaining = repeatSeconds;
+    setCountdown(remaining);
+
     const timer = window.setInterval(() => {
-      setCountdown((prev) => {
-        if (prev <= 1) {
-          setRingCount((r) => {
-            const nextRing = r + 1;
-            playAlertChime(soundMode);
-            triggerHaptic([200, 80, 200, 80, 200]);
-            sendDemoBrowserNotification(
-              `🚨 Repeat Alert #${nextRing}: ${alert.needLabel}`,
-              `No response yet — alerting ${contacts.length} emergency contacts again.`,
-              nextRing
-            );
-            return nextRing;
-          });
-          return repeatSeconds;
-        }
-        return prev - 1;
-      });
+      remaining -= 1;
+      if (remaining <= 0) {
+        remaining = repeatSeconds;
+        setCountdown(remaining);
+        setRingCount((r) => {
+          const nextRing = r + 1;
+          playAlertChime(soundMode);
+          triggerHaptic([240, 80, 240, 80, 240]);
+          sendDemoBrowserNotification(
+            `🚨 Repeat Alert #${nextRing}: ${alert.needLabel}`,
+            `No response yet — alerting ${contacts.length} emergency contacts again.`,
+            nextRing
+          );
+          return nextRing;
+        });
+      } else {
+        setCountdown(remaining);
+      }
     }, 1000);
 
     return () => window.clearInterval(timer);
@@ -163,9 +167,22 @@ export function AlertDispatchOverlay({
       role="alertdialog"
       aria-modal="true"
       aria-label={`Emergency alert for ${alert.needLabel}`}
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-[#061814]/88 p-4 backdrop-blur-md"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-[#061814]/90 p-4 backdrop-blur-md"
     >
-      <div className="relative w-full max-w-xl rounded-3xl bg-pine-1 p-6 text-cloud shadow-2xl ring-2 ring-mint/60 sm:p-8">
+      {/* Pulsing visual alarm halo while active */}
+      {!calmedBy && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 animate-pulse bg-[radial-gradient(circle_at_center,rgba(239,68,68,0.18),transparent_65%)]"
+        />
+      )}
+      <div
+        className={`relative w-full max-w-xl rounded-3xl bg-pine-1 p-6 text-cloud shadow-2xl transition-all sm:p-8 ${
+          calmedBy
+            ? "ring-2 ring-mint/70"
+            : "ring-4 ring-amber-400/80 shadow-[0_0_60px_rgba(251,191,36,0.28)]"
+        }`}
+      >
         <button
           type="button"
           onClick={() => stopAlert("manual")}
@@ -288,6 +305,11 @@ export function AlertDispatchOverlay({
                         <Phone className="h-3 w-3" />
                         {formatPhoneDisplay(c.phone)}
                       </p>
+                      {c.email && (
+                        <p className="truncate font-mono text-[10px] text-cloud/65">
+                          {c.email}
+                        </p>
+                      )}
                     </div>
                     <span className="shrink-0 rounded-full bg-mint/20 px-2 py-0.5 text-[10px] font-bold text-mint">
                       {channelStatuses.some((ch) => ch.status === "SENT")

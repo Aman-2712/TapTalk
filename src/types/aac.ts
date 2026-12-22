@@ -69,6 +69,7 @@ export interface EmergencyContact {
   name: string;
   relation: string;
   phone: string;
+  email?: string;
   distanceM?: number;
   isDemo?: boolean;
   order: number;
