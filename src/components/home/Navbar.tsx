@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ArrowUpRight,
   Contrast,
@@ -31,13 +31,23 @@ export function Navbar() {
     (state) => state.updateAccessibility
   );
   const [menuOpen, setMenuOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 24);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   return (
     <header
       className={cn(
-        "z-50 transition-colors duration-300",
+        "z-50 transition-all duration-300",
         isHome
-          ? "fixed inset-x-0 top-0 border-b border-transparent bg-gradient-to-b from-[#061814] via-[#061814]/85 to-transparent"
+          ? scrolled
+            ? "fixed inset-x-0 top-0 border-b border-white/10 bg-[#061814]/95 backdrop-blur-md"
+            : "fixed inset-x-0 top-0 border-b border-transparent bg-gradient-to-b from-[#061814] via-[#061814]/85 to-transparent"
           : "sticky top-0 border-b border-cloud-border bg-cloud/95 backdrop-blur-md"
       )}
     >

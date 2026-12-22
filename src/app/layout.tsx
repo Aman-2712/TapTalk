@@ -12,6 +12,7 @@ import "@fontsource/fredoka/600.css";
 import "@fontsource/fredoka/700.css";
 import "./globals.css";
 import { SwRegister } from "@/components/SwRegister";
+import { SmoothScroll } from "@/components/SmoothScroll";
 
 export const metadata: Metadata = {
   title: "TapTalk — Assistive Communication Platform",
@@ -39,6 +40,7 @@ export default function RootLayout({
     <html lang="en">
       <body className="min-h-screen bg-cloud text-pine antialiased">
         <SwRegister />
+        <SmoothScroll />
         {children}
       </body>
     </html>
