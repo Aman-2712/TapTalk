@@ -89,13 +89,26 @@ async def dispatch_caregiver_alert(
             channels.append(
                 ChannelStatus(channel="sms_fast2sms", status="FAILED", detail=str(exc))
             )
-    elif settings.twilio_account_sid and settings.twilio_auth_token and settings.twilio_from_number and phones:
+    elif (
+        settings.twilio_account_sid
+        and settings.twilio_from_number
+        and phones
+        and (
+            (settings.twilio_api_key_sid and settings.twilio_api_key_secret)
+            or settings.twilio_auth_token
+        )
+    ):
         sent_count = 0
         last_err = ""
+        auth_pair = (
+            (settings.twilio_api_key_sid, settings.twilio_api_key_secret)
+            if settings.twilio_api_key_sid and settings.twilio_api_key_secret
+            else (settings.twilio_account_sid, settings.twilio_auth_token)
+        )
         try:
             async with httpx.AsyncClient(
                 timeout=8.0,
-                auth=(settings.twilio_account_sid, settings.twilio_auth_token),
+                auth=auth_pair,
             ) as client:
                 for p in phones:
                     to_num = f"+91{p}" if len(p) == 10 else p

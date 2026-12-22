@@ -87,6 +87,8 @@ class Settings(BaseSettings):
     fast2sms_api_key: str = ""
     twilio_account_sid: str = ""
     twilio_auth_token: str = ""
+    twilio_api_key_sid: str = ""
+    twilio_api_key_secret: str = ""
     twilio_from_number: str = ""
 
     @property
