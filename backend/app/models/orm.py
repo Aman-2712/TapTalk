@@ -1,11 +1,13 @@
 """SQLAlchemy ORM surfaces for adaptive resources and preferences."""
 from __future__ import annotations
 
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, JSON, String, Text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
+
+JSONType = JSON().with_variant(JSONB(), "postgresql")
 
 
 class User(Base):
@@ -28,7 +30,7 @@ class UserPreferences(Base):
     speech_rate: Mapped[float] = mapped_column(Float, default=1.0)
     speech_pitch: Mapped[float] = mapped_column(Float, default=1.0)
     speech_volume: Mapped[float] = mapped_column(Float, default=1.0)
-    extra: Mapped[dict] = mapped_column(JSONB, default=dict)
+    extra: Mapped[dict] = mapped_column(JSONType, default=dict)
 
 
 class LocalityProfile(Base):
@@ -54,7 +56,7 @@ class TranslationSession(Base):
     status: Mapped[str] = mapped_column(String(50), default="active")
     started_at: Mapped[object | None] = mapped_column(DateTime(), nullable=True)
     ended_at: Mapped[object | None] = mapped_column(DateTime(), nullable=True)
-    metadata_: Mapped[dict] = mapped_column("metadata", JSONB, default=dict)
+    metadata_: Mapped[dict] = mapped_column("metadata", JSONType, default=dict)
 
 
 class FeedbackRecord(Base):
@@ -77,7 +79,7 @@ class AuditLog(Base):
     actor: Mapped[str | None] = mapped_column(String(255), nullable=True)
     target_type: Mapped[str | None] = mapped_column(String(100), nullable=True)
     target_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
-    payload: Mapped[dict] = mapped_column(JSONB, default=dict)
+    payload: Mapped[dict] = mapped_column(JSONType, default=dict)
     ip_address: Mapped[str | None] = mapped_column(String(45), nullable=True)
 
 
@@ -94,7 +96,7 @@ class CalibrationProfile(Base):
     completed_at: Mapped[object | None] = mapped_column(DateTime(), nullable=True)
     validation_score: Mapped[float | None] = mapped_column(Float, nullable=True)
     confirm_selections: Mapped[bool] = mapped_column(Boolean, default=True)
-    measurements: Mapped[list] = mapped_column(JSONB, default=list)
+    measurements: Mapped[list] = mapped_column(JSONType, default=list)
 
 
 class GazeSettings(Base):
@@ -116,7 +118,7 @@ class CommunicationVocabulary(Base):
     language_code: Mapped[str] = mapped_column(String(20))
     category: Mapped[str] = mapped_column(String(50))
     label: Mapped[str] = mapped_column(String(255))
-    words: Mapped[list] = mapped_column(JSONB, default=list)
+    words: Mapped[list] = mapped_column(JSONType, default=list)
     is_emergency: Mapped[bool] = mapped_column(Boolean, default=False)
     is_custom: Mapped[bool] = mapped_column(Boolean, default=False)
     owner_user_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("users.id"), nullable=True)
