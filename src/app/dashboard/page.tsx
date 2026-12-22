@@ -10,6 +10,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { AuthGate } from "@/components/AuthGate";
+import { MobilePackPrompt } from "@/components/MobilePackPrompt";
 import { Navbar } from "@/components/home/Navbar";
 import { db, ensureDatabaseSeeded } from "@/lib/db";
 import { useTapTalkStore } from "@/store/useTapTalkStore";
@@ -139,6 +140,9 @@ function DashboardContent() {
             </div>
           </div>
         </section>
+
+        {/* Mobile & Laptop Offline Camera/Blink Pack Downloader */}
+        <MobilePackPrompt />
 
         {/* 4 Protected Workspace Modules */}
         <section className="space-y-4">
