@@ -11,45 +11,37 @@ export function TapTalkLogo({
   inverted = false,
   showTagline = false,
 }: TapTalkLogoProps) {
-  const dividerClass = inverted ? "bg-cloud/35" : "bg-pine/25";
   const src = inverted ? "/logo-emblem-dark.png" : "/logo-emblem-light.png";
 
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-2.5 select-none sm:gap-3",
+        "inline-flex items-center select-none",
+        showTagline ? "gap-3" : "gap-1.5 sm:gap-2",
         className
       )}
     >
-      {/* Realistic extracted framing-hands + Mint voice-wave emblem */}
+      {/* 3D sculpted hands + viewfinder + Yippee Yellow voice wave */}
       <img
         src={src}
         alt=""
-        width={56}
-        height={56}
+        width={64}
+        height={64}
         className={cn(
           "shrink-0 object-contain",
-          showTagline ? "h-14 w-14 sm:h-16 sm:w-16" : "h-11 w-11 sm:h-12 sm:w-12"
+          showTagline
+            ? "h-16 w-16 sm:h-20 sm:w-20"
+            : "h-11 w-11 sm:h-13 sm:w-13"
         )}
         aria-hidden="true"
       />
 
-      {/* Hairline vertical divider */}
-      <span
-        className={cn(
-          "w-[1.5px] shrink-0 rounded-full",
-          showTagline ? "h-10" : "h-8",
-          dividerClass
-        )}
-        aria-hidden="true"
-      />
-
-      {/* Wordmark + optional tagline */}
-      <span className="flex flex-col leading-none">
+      {/* Wordmark (no divider line, optically aligned with emblem) */}
+      <span className="flex flex-col justify-center leading-none -mt-0.5">
         <span
           className={cn(
-            "font-logo font-bold tracking-wide",
-            showTagline ? "text-2xl sm:text-3xl" : "text-xl sm:text-[26px]",
+            "font-logo font-bold tracking-tight",
+            showTagline ? "text-3xl sm:text-4xl" : "text-xl sm:text-[26px]",
             inverted ? "text-cloud" : "text-pine"
           )}
         >
@@ -57,8 +49,8 @@ export function TapTalkLogo({
           <span
             className={
               inverted
-                ? "text-mint"
-                : "text-pine underline decoration-mint decoration-4 underline-offset-4"
+                ? "text-[#FACC15]"
+                : "text-pine underline decoration-[#FACC15] decoration-4 underline-offset-4"
             }
           >
             Talk
@@ -67,8 +59,8 @@ export function TapTalkLogo({
         {showTagline && (
           <span
             className={cn(
-              "mt-1.5 font-display text-[10px] font-bold uppercase tracking-[0.2em]",
-              inverted ? "text-cloud/65" : "text-pine/60"
+              "mt-1.5 font-display text-[10px] font-bold uppercase tracking-[0.22em]",
+              inverted ? "text-cloud/70" : "text-pine/65"
             )}
           >
             Assistive Communication
