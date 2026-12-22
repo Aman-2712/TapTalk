@@ -7,23 +7,34 @@ import { TapTalkLogo } from "@/components/TapTalkLogo";
 import { db, ensureDatabaseSeeded } from "@/lib/db";
 import { useTapTalkStore } from "@/store/useTapTalkStore";
 import { getLocalizedText } from "@/lib/utils";
-import type { AACCard, GridSize } from "@/types/aac";
+import type { AACCard, GridSize, LanguageCode } from "@/types/aac";
 
 const GRID_SIZES: GridSize[] = [2, 3, 4, 5, 6];
+const LANGUAGES: LanguageCode[] = ["en", "te", "hi"];
 
 export function EyeGazeIntro() {
   const router = useRouter();
   const language = useTapTalkStore((state) => state.language);
+  const setLanguage = useTapTalkStore((state) => state.setLanguage);
   const accessibility = useTapTalkStore((state) => state.accessibility);
   const updateAccessibility = useTapTalkStore((state) => state.updateAccessibility);
   const [cards, setCards] = useState<AACCard[]>([]);
+  const [vocabularyError, setVocabularyError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
-    ensureDatabaseSeeded().then(async () => {
-      const savedCards = await db.cards.orderBy("order").toArray();
-      if (active) setCards(savedCards);
-    });
+    ensureDatabaseSeeded()
+      .then(async () => {
+        const savedCards = await db.cards.orderBy("order").toArray();
+        if (active) setCards(savedCards);
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setVocabularyError(
+            error instanceof Error ? error.message : "The offline vocabulary could not be loaded."
+          );
+        }
+      });
     return () => {
       active = false;
     };
@@ -63,13 +74,13 @@ export function EyeGazeIntro() {
             Explore your communication board
           </h1>
           <p className="mt-3 max-w-2xl text-sm leading-6 text-pine/75 sm:text-base">
-            Choose a card to build a message. Eye tracking is optional: this preview works with touch, mouse, keyboard, and scanning. Start calibration only when you are ready.
+            Choose a card to build a message. This preview works with touch, mouse, keyboard, and scanning; the webcam is not accessed on this page. Start webcam-based gaze calibration only when you are ready.
           </p>
 
           <div
             className="mt-7 grid gap-3 rounded-2xl border-2 border-pine/30 bg-cloud-card p-4 sm:gap-4 sm:p-6"
             style={{ gridTemplateColumns: `repeat(${accessibility.gridSize}, minmax(0, 1fr))` }}
-            role="grid"
+            role="group"
             aria-label="Communication grid preview"
           >
             {previewCards.map((card) => (
@@ -90,6 +101,7 @@ export function EyeGazeIntro() {
               </p>
             )}
           </div>
+          {vocabularyError && <p className="mt-3 rounded-lg border border-red-300 bg-red-50 p-3 text-sm font-semibold text-red-900" role="alert">{vocabularyError}</p>}
           <p className="mt-3 text-xs font-semibold text-pine/65">
             Grid preview · {accessibility.gridSize} × {accessibility.gridSize} · {language.toUpperCase()}
           </p>
@@ -120,6 +132,16 @@ export function EyeGazeIntro() {
                 onChange={(event) => updateAccessibility({ gridSize: Number(event.target.value) as GridSize })}
               >
                 {GRID_SIZES.map((size) => <option key={size} value={size}>{size} × {size}</option>)}
+              </select>
+            </label>
+            <label className="mt-4 block text-sm font-bold">
+              Language
+              <select
+                className="mt-2 min-h-11 w-full rounded-lg border-2 border-cloud-border bg-white px-3"
+                value={language}
+                onChange={(event) => setLanguage(event.target.value as LanguageCode)}
+              >
+                {LANGUAGES.map((code) => <option key={code} value={code}>{code.toUpperCase()}</option>)}
               </select>
             </label>
             <label className="mt-4 flex min-h-11 items-center justify-between gap-4 text-sm font-bold">

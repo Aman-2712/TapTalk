@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Activity,
@@ -294,22 +295,26 @@ export function EyeGazeChannel() {
           <div className="max-w-2xl space-y-3">
             <span className="inline-flex items-center gap-2 font-display text-xs font-extrabold uppercase tracking-[0.2em] text-mint">
               <Eye className="h-4 w-4 text-mint" />
-              Eye-Gaze Demo Simulation
+              Animated demo · no camera or real gaze input
             </span>
             <h2
               id="eye-gaze-heading"
               className="font-display text-3xl font-extrabold leading-[1.1] tracking-tight text-cloud sm:text-4xl lg:text-[2.75rem]"
             >
-              Look to lock. Blink to speak.
+              Explore the simulated selection flow.
             </h2>
             <p className="max-w-xl text-sm leading-relaxed text-cloud/72 sm:text-base">
-              No boxes, no physical strain. Our optical tracking workflow flows
-              smoothly from your eye vector across the needs matrix — lock a
-              need and blink once to trigger voice and caregiver alerts.
+              This animation uses generated gaze coordinates for demonstration only. It does not track eyes or use a camera. Set up the functional webcam-based eye-gaze communicator on its dedicated page.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
+            <Link
+              href="/eye-gaze"
+              className="inline-flex h-11 items-center rounded-full bg-white px-5 text-xs font-extrabold uppercase tracking-wider text-pine transition hover:bg-mint-soft"
+            >
+              Open Eye-Gaze Setup
+            </Link>
             <button
               type="button"
               onClick={() => setAutoCycle((p) => !p)}
@@ -339,7 +344,7 @@ export function EyeGazeChannel() {
               className="inline-flex h-11 items-center gap-2 rounded-full bg-mint px-5 text-xs font-extrabold uppercase tracking-wider text-pine transition hover:brightness-105 cursor-pointer"
             >
               <Eye className="h-4 w-4" />
-              <span>Blink to Select</span>
+              <span>Simulate Selection</span>
             </button>
           </div>
         </div>
@@ -456,7 +461,7 @@ export function EyeGazeChannel() {
 
             <div className="mt-4 text-center font-mono lg:absolute lg:top-[calc(50%+68px)] lg:mt-0">
               <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-cloud/55">
-                02 // Blink Camera Sensor
+                02 // Simulated Selection
               </p>
               <p className="mt-1 text-sm font-extrabold uppercase tracking-wider text-cloud">
                 Lock:{" "}
@@ -465,7 +470,7 @@ export function EyeGazeChannel() {
                 </span>
               </p>
               <p className="mt-1 text-[11px] font-semibold text-cloud/55">
-                X {xCoord} &nbsp;|&nbsp; Y {yCoord}
+                Demo X {xCoord} &nbsp;|&nbsp; Y {yCoord}
               </p>
             </div>
           </div>
@@ -475,13 +480,13 @@ export function EyeGazeChannel() {
             <div className="mb-2 flex w-full max-w-[380px] items-center justify-between font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-cloud/55">
               <span>03 // Retina Vector</span>
               <span className={blinkActive ? "text-mint font-extrabold" : "text-cloud/65"}>
-                {blinkActive ? "BLINK" : "TRACKING"}
+                {blinkActive ? "SELECTED" : "SIMULATED"}
               </span>
             </div>
             <canvas
               ref={eyeCanvasRef}
               className="h-[220px] w-full max-w-[380px]"
-              aria-label="Dot-matrix eye tracker following selected need"
+              aria-label="Illustrative animated eye; this demo does not track gaze"
             />
           </div>
         </div>
@@ -498,15 +503,14 @@ export function EyeGazeChannel() {
             {lastSpoken ? (
               <>
                 <span className="mr-2 font-mono text-xs uppercase tracking-wider text-mint">
-                  Spoken via Blink:
+                  Demo selection spoke:
                 </span>
                 &ldquo;{lastSpoken}&rdquo;
               </>
             ) : (
               <span className="text-cloud/65">
-                Hover a need or let the simulation run, then click{" "}
-                <strong className="text-mint">Blink to Select</strong> to speak
-                aloud &amp; trigger caregiver alerts automatically.
+                Hover a need or let the animation run, then click{" "}
+                <strong className="text-mint">Simulate Selection</strong>. This is not real eye tracking.
               </span>
             )}
           </p>
