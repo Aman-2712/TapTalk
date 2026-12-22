@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import {
   Activity,
   ArrowRight,
+  BellRing,
   Crosshair,
   LayoutGrid,
   Lock,
@@ -23,6 +24,13 @@ const WORKSPACE_TOOLS = [
     desc: "Offline-first symbol grid, sentence strip, type-to-speak, dwell & auto-scan voice output.",
     icon: LayoutGrid,
     tag: "Core AAC",
+  },
+  {
+    href: "/alerts",
+    title: "Emergency Alerts & Contacts",
+    desc: "Manage 4 demo + 2 custom caregiver numbers, 5s/10s repeat alarm chime & mobile Shake-to-Stop.",
+    icon: BellRing,
+    tag: "Safety",
   },
   {
     href: "/studio",

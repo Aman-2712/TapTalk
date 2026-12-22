@@ -63,3 +63,13 @@ export interface UsageLog {
   durationMs: number;
   offline: boolean;
 }
+
+export interface EmergencyContact {
+  id: string;
+  name: string;
+  relation: string;
+  phone: string;
+  distanceM?: number;
+  isDemo?: boolean;
+  order: number;
+}

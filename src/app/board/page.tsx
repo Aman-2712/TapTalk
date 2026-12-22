@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   ArrowLeft,
+  BellRing,
   Contrast,
   Lock,
   MessageSquarePlus,
@@ -18,13 +19,23 @@ import {
   WifiOff,
 } from "lucide-react";
 import { AuthGate } from "@/components/AuthGate";
+import {
+  AlertDispatchOverlay,
+  type ActiveAlertPayload,
+} from "@/components/AlertDispatchOverlay";
 import { TapTalkLogo } from "@/components/TapTalkLogo";
 import { DEFAULT_CARDS, DEFAULT_CATEGORIES } from "@/data/defaultVocabulary";
 import { db, ensureDatabaseSeeded } from "@/lib/db";
 import { useTapTalkStore } from "@/store/useTapTalkStore";
 import { speakText, stopSpeaking } from "@/lib/speech";
 import { cn, getLocalizedText } from "@/lib/utils";
-import type { AACCard, AACCategory, GridSize, LanguageCode } from "@/types/aac";
+import type {
+  AACCard,
+  AACCategory,
+  EmergencyContact,
+  GridSize,
+  LanguageCode,
+} from "@/types/aac";
 
 const LANGUAGES: { code: LanguageCode; label: string }[] = [
   { code: "en", label: "English" },
@@ -51,6 +62,9 @@ function BoardContent() {
 
   const [categories, setCategories] = useState<AACCategory[]>(DEFAULT_CATEGORIES);
   const [cards, setCards] = useState<AACCard[]>(DEFAULT_CARDS);
+  const [contacts, setContacts] = useState<EmergencyContact[]>([]);
+  const [activeAlert, setActiveAlert] = useState<ActiveAlertPayload | null>(null);
+  const [repeatSeconds, setRepeatSeconds] = useState<5 | 10>(5);
   const [speaking, setSpeaking] = useState(false);
   const [typedText, setTypedText] = useState("");
   const [scanIndex, setScanIndex] = useState(0);
@@ -62,13 +76,17 @@ function BoardContent() {
   useEffect(() => {
     (async () => {
       await ensureDatabaseSeeded();
-      const [dbCats, dbCards] = await Promise.all([
+      const [dbCats, dbCards, dbContacts] = await Promise.all([
         db.categories.orderBy("order").toArray(),
         db.cards.orderBy("order").toArray(),
+        db.emergencyContacts.orderBy("order").toArray(),
       ]);
       if (dbCats.length > 0) setCategories(dbCats);
       if (dbCards.length > 0) setCards(dbCards);
+      setContacts(dbContacts);
     })();
+    const storedRepeat = window.localStorage.getItem("taptalk-alert-repeat");
+    if (storedRepeat === "10") setRepeatSeconds(10);
   }, []);
 
   const visibleCards = useMemo(
@@ -106,17 +124,38 @@ function BoardContent() {
     [isOnline, language]
   );
 
+  const triggerCaregiverAlert = useCallback(
+    (needLabel: string, spokenMessage: string, urgent = false) => {
+      setActiveAlert({
+        needLabel,
+        spokenMessage,
+        chimePattern: urgent ? "emergency" : "urgent",
+        source: isScanning ? "Blink / Scan" : isDwellMode ? "Dwell" : "Grid Tap",
+        triggeredAt: Date.now(),
+      });
+    },
+    [isDwellMode, isScanning]
+  );
+
   const handleCardTap = useCallback(
     (card: AACCard) => {
       if (!phraseStartRef.current) phraseStartRef.current = Date.now();
       addToSentence(card);
+      const spoken = getLocalizedText(card.phrase ?? card.label, language);
       if (speech.speakOnTap) {
-        const spoken = getLocalizedText(card.phrase ?? card.label, language);
         setSpeaking(true);
         speakText(spoken, speech, language, () => setSpeaking(false));
       }
+      // Critical quick needs automatically fire the home-radius alert & Shake-to-Stop alarm
+      if (card.id === "need-help" || card.id === "need-pain") {
+        triggerCaregiverAlert(
+          getLocalizedText(card.label, language),
+          spoken,
+          true
+        );
+      }
     },
-    [addToSentence, language, speech]
+    [addToSentence, language, speech, triggerCaregiverAlert]
   );
 
   useEffect(() => {
@@ -171,16 +210,27 @@ function BoardContent() {
 
   return (
     <div className="min-h-screen bg-cloud text-pine flex flex-col">
+      <AlertDispatchOverlay
+        alert={activeAlert}
+        contacts={contacts}
+        repeatSeconds={repeatSeconds}
+        onChangeRepeat={(sec) => {
+          setRepeatSeconds(sec);
+          window.localStorage.setItem("taptalk-alert-repeat", String(sec));
+        }}
+        onDismiss={() => setActiveAlert(null)}
+      />
+
       {/* Top Workspace Bar */}
       <header className="border-b-2 border-pine bg-pine px-4 py-3 text-cloud sm:px-6">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <Link
-              href="/"
+              href="/dashboard"
               className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-cloud/15 bg-cloud/10 px-3 text-xs font-bold text-cloud transition hover:bg-mint hover:text-pine"
             >
               <ArrowLeft className="h-4 w-4" />
-              <span>Home</span>
+              <span>Dashboard</span>
             </Link>
             <TapTalkLogo inverted className="scale-90 origin-left" />
           </div>
@@ -190,6 +240,12 @@ function BoardContent() {
             aria-label="Workspace pages"
             className="hidden items-center gap-1.5 md:flex"
           >
+            <Link
+              href="/alerts"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-cloud/15 bg-cloud/10 px-3 text-xs font-bold text-cloud transition hover:bg-mint hover:text-pine"
+            >
+              <BellRing className="h-3.5 w-3.5" /> Alerts
+            </Link>
             <Link
               href="/studio"
               className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-cloud/15 bg-cloud/10 px-3 text-xs font-bold text-cloud transition hover:bg-mint hover:text-pine"
