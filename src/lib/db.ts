@@ -3,8 +3,10 @@ import type {
   AACCard,
   AACCategory,
   EmergencyContact,
+  EyeGazeProfile,
   UsageLog,
 } from "@/types/aac";
+import { isWellFormedEyeGazeProfile } from "@/lib/eye-gaze/calibration";
 import { DEFAULT_CARDS, DEFAULT_CATEGORIES } from "@/data/defaultVocabulary";
 
 export const DEFAULT_EMERGENCY_CONTACTS: EmergencyContact[] = [
@@ -51,6 +53,7 @@ class TapTalkDatabase extends Dexie {
   cards!: EntityTable<AACCard, "id">;
   usageLogs!: EntityTable<UsageLog, "id">;
   emergencyContacts!: EntityTable<EmergencyContact, "id">;
+  eyeGazeProfiles!: EntityTable<EyeGazeProfile, "id">;
 
   constructor() {
     super("TapTalkDB");
@@ -64,6 +67,13 @@ class TapTalkDatabase extends Dexie {
       cards: "id, categoryId, order, isQuickNeed, usageCount",
       usageLogs: "++id, timestamp, language",
       emergencyContacts: "id, order, phone",
+    });
+    this.version(3).stores({
+      categories: "id, order",
+      cards: "id, categoryId, order, isQuickNeed, usageCount",
+      usageLogs: "++id, timestamp, language",
+      emergencyContacts: "id, order, phone",
+      eyeGazeProfiles: "id, completedAt, valid",
     });
   }
 }
@@ -107,4 +117,27 @@ export async function resetEmergencyContactsToDefaults(): Promise<void> {
     await db.emergencyContacts.clear();
     await db.emergencyContacts.bulkPut(DEFAULT_EMERGENCY_CONTACTS);
   });
+}
+
+export async function saveEyeGazeProfile(profile: EyeGazeProfile): Promise<void> {
+  if (!isWellFormedEyeGazeProfile(profile)) {
+    throw new Error("Only successfully verified eye-gaze profiles can be saved.");
+  }
+  await db.eyeGazeProfiles.put(profile);
+}
+
+export async function getLatestValidEyeGazeProfile(): Promise<EyeGazeProfile | null> {
+  const profiles = await db.eyeGazeProfiles
+    .orderBy("completedAt")
+    .reverse()
+    .toArray();
+  return profiles.find(isWellFormedEyeGazeProfile) ?? null;
+}
+
+export async function invalidateEyeGazeProfile(id: string): Promise<void> {
+  await db.eyeGazeProfiles.update(id, { valid: false });
+}
+
+export async function deleteEyeGazeProfile(id: string): Promise<void> {
+  await db.eyeGazeProfiles.delete(id);
 }

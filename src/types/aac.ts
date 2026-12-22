@@ -73,3 +73,37 @@ export interface EmergencyContact {
   isDemo?: boolean;
   order: number;
 }
+
+export interface EyeGazeAffineMapping {
+  x: [number, number, number];
+  y: [number, number, number];
+}
+
+export interface EyeGazeVerificationResults {
+  meanErrorPx: number;
+  maxErrorPx: number;
+  meanErrorThresholdPx: number;
+  maxErrorThresholdPx: number;
+  targetErrorsPx: number[];
+  passed: boolean;
+}
+
+export interface EyeGazeProfile {
+  id: string;
+  valid: boolean;
+  mapping: EyeGazeAffineMapping;
+  verification: EyeGazeVerificationResults;
+  viewport: {
+    width: number;
+    height: number;
+  };
+  gridSize: GridSize;
+  cameraDeviceId: string | null;
+  completedAt: string;
+  sampleMetadata: {
+    calibrationTargetCount: number;
+    verificationTargetCount: number;
+    samplesPerCalibrationTarget: number[];
+    samplesPerVerificationTarget: number[];
+  };
+}

@@ -1,0 +1,72 @@
+{
+  "languages": [
+    {
+      "id": "en-IN",
+      "display_name": "English (India)",
+      "locale": "en-IN",
+      "native_script": "Latn",
+      "regional_variants": ["en-IN"],
+      "speech": {"voice": "auto", "rate": 1.0},
+      "translation_models": ["gemini", "groq", "openrouter", "ollama"],
+      "dictionary_resources": ["approved-en-IN"],
+      "grammar_resources": ["en-IN"],
+      "enabled": true
+    },
+    {
+      "id": "hi-IN",
+      "display_name": "Hindi",
+      "locale": "hi-IN",
+      "native_script": "Deva",
+      "regional_variants": ["hi-IN"],
+      "speech": {"voice": "auto", "rate": 1.0},
+      "translation_models": ["gemini", "groq", "openrouter", "ollama"],
+      "dictionary_resources": ["approved-hi-IN"],
+      "grammar_resources": ["hi-IN"],
+      "enabled": true
+    },
+    {
+      "id": "te-IN",
+      "display_name": "Telugu",
+      "locale": "te-IN",
+      "native_script": "Telugu",
+      "regional_variants": ["te-IN", "te-TG"],
+      "speech": {"voice": "auto", "rate": 1.0},
+      "translation_models": ["gemini", "groq", "openrouter", "ollama"],
+      "dictionary_resources": ["approved-te-IN"],
+      "grammar_resources": ["te-IN"],
+      "enabled": true
+    }
+  ],
+  "sign_languages": [
+    {
+      "id": "ISL",
+      "display_name": "Indian Sign Language",
+      "dataset_metadata": {},
+      "variants": ["ISL"],
+      "vocabulary_resource": "isl-vocabulary",
+      "landmark_config": {"hands": 2, "pose": true, "face": true},
+      "model_types": ["static_classifier", "dynamic_recognizer", "sequence_recognizer"],
+      "temporal_config": {"window": 30, "stride": 5},
+      "linguistic_resource": "isl-grammar",
+      "enabled": true
+    }
+  ],
+  "providers": [
+    {"id": "gemini", "priority": 10, "enabled": true, "free": true, "fallback": true},
+    {"id": "groq", "priority": 20, "enabled": true, "free": true, "fallback": true},
+    {"id": "openrouter", "priority": 30, "enabled": true, "free": true, "fallback": true},
+    {"id": "ollama", "priority": 40, "enabled": true, "free": true, "fallback": true}
+  ],
+  "recovery": {
+    "retry": {"enabled": true},
+    "secondary_cloud": {"enabled": true},
+    "ollama": {"enabled": true},
+    "dictionary": {"enabled": true},
+    "manual_confirmation": {"enabled": true},
+    "safe_degradation": {"enabled": true}
+  },
+  "confidence": {
+    "recognition": 0.70,
+    "translation": 0.50
+  }
+}

@@ -1,8 +1,8 @@
 # Thread: TapTalk — Powered by Blink
 
 - **Brand Line:** **TapTalk — powered by Blink**
-- **Status:** `/alerts` contacts manager, `5s/10s` repeat chime, Shake-to-Stop, and `/board` integration complete; ready for live webcam Blink loop & Expert Systems backend
-- **Date:** 2026-12-22
+- **Status:** All 3 remote feature branches integrated (`feat/adaptive-backend-audit`, `feat/eye-gaze-flow`, `feat/eye-gaze-complete`); Dashboard Command Center overhauled; Dexie v3 unified
+- **Date:** 2026-12-23
 
 ## Final Polish Completed
 1. Replaced white fade stripe under Hero with seamless monochromatic `#061814 → #0B2821` fade into `EyeGazeChannel` (`bg-pine-1`), followed by `#0B2821 → #061814` fade into `HandshakeBridge`.
