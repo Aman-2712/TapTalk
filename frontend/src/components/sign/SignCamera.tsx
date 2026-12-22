@@ -114,6 +114,7 @@ export function SignCamera() {
       const recResult = await submitRecognition({
         session_id: sid,
         frames_b64: frames,
+        target_sign_language: "ISL",
       });
       setRecognition(recResult);
 

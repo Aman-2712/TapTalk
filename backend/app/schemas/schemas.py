@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from enum import Enum
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -222,6 +222,50 @@ class FeedbackSubmit(BaseModel):
     rating: int | None = Field(default=None, ge=1, le=5)
     correct_translation: str | None = None
     comment: str | None = None
+
+
+# ── Eye tracking and communication ───────────────────────────────────────────
+
+class CalibrationSample(BaseModel):
+    targetX: float
+    targetY: float
+    gazeX: float
+    gazeY: float
+    confidence: float = Field(ge=0.0, le=1.0)
+    timestamp: int
+
+
+class CalibrationProfile(BaseModel):
+    calibrationStatus: Literal["not_started", "in_progress", "completed"]
+    gridSize: str = "4x4"
+    dwellDuration: int = Field(default=1500, ge=300, le=10000)
+    trackingMode: str = "face"
+    profileVersion: int = 1
+    completedAt: str | None = None
+    samples: list[CalibrationSample] = []
+    validationScore: float | None = Field(default=None, ge=0.0, le=1.0)
+    confirmSelections: bool = True
+
+
+class GazeSettings(BaseModel):
+    dwellDuration: int = Field(default=1500, ge=300, le=10000)
+    gridSize: str = "4x4"
+    confirmSelections: bool = True
+    selectionCooldownMs: int = Field(default=900, ge=0, le=10000)
+    stabilityThreshold: float = Field(default=0.055, ge=0.0, le=1.0)
+
+
+class CommunicationRequest(BaseModel):
+    selections: list[str]
+    target_language: str = "en-IN"
+    allow_ai_suggestions: bool = False
+
+
+class CommunicationResult(BaseModel):
+    message: str
+    source: Literal["deterministic", "ai", "fallback"]
+    status: Literal["pending_confirmation", "confirmed", "needs_confirmation"]
+    suggestions: list[str] = []
 
 
 # ── Health ────────────────────────────────────────────────────────────────────

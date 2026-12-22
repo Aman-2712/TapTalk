@@ -79,3 +79,56 @@ class AuditLog(Base):
     target_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     payload: Mapped[dict] = mapped_column(JSONB, default=dict)
     ip_address: Mapped[str | None] = mapped_column(String(45), nullable=True)
+
+
+class CalibrationProfile(Base):
+    __tablename__ = "calibration_profiles"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    user_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("users.id"), nullable=True)
+    calibration_status: Mapped[str] = mapped_column(String(30), default="not_started")
+    grid_size: Mapped[str] = mapped_column(String(10), default="4x4")
+    dwell_duration: Mapped[int] = mapped_column(Integer, default=1500)
+    tracking_mode: Mapped[str] = mapped_column(String(30), default="face")
+    profile_version: Mapped[int] = mapped_column(Integer, default=1)
+    completed_at: Mapped[object | None] = mapped_column(DateTime(), nullable=True)
+    validation_score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    confirm_selections: Mapped[bool] = mapped_column(Boolean, default=True)
+    measurements: Mapped[list] = mapped_column(JSONB, default=list)
+
+
+class GazeSettings(Base):
+    __tablename__ = "gaze_settings"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    user_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("users.id"), nullable=True)
+    dwell_duration: Mapped[int] = mapped_column(Integer, default=1500)
+    grid_size: Mapped[str] = mapped_column(String(10), default="4x4")
+    confirm_selections: Mapped[bool] = mapped_column(Boolean, default=True)
+    selection_cooldown_ms: Mapped[int] = mapped_column(Integer, default=900)
+    stability_threshold: Mapped[float] = mapped_column(Float, default=0.055)
+
+
+class CommunicationVocabulary(Base):
+    __tablename__ = "communication_vocabulary"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    language_code: Mapped[str] = mapped_column(String(20))
+    category: Mapped[str] = mapped_column(String(50))
+    label: Mapped[str] = mapped_column(String(255))
+    words: Mapped[list] = mapped_column(JSONB, default=list)
+    is_emergency: Mapped[bool] = mapped_column(Boolean, default=False)
+    is_custom: Mapped[bool] = mapped_column(Boolean, default=False)
+    owner_user_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("users.id"), nullable=True)
+    usage_count: Mapped[int] = mapped_column(Integer, default=0)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class SavedCommunicationPhrase(Base):
+    __tablename__ = "saved_communication_phrases"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    user_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("users.id"), nullable=True)
+    language_code: Mapped[str] = mapped_column(String(20))
+    text: Mapped[str] = mapped_column(Text)
+    usage_count: Mapped[int] = mapped_column(Integer, default=0)

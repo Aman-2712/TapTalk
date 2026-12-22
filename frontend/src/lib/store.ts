@@ -10,6 +10,7 @@ import type {
   UserPreferences,
   SupportedLanguage,
   AACCard,
+  GazeSettings,
 } from "@/types";
 
 // ── Preferences store ────────────────────────────────────────────────────────
@@ -117,5 +118,51 @@ export const useSignStore = create<SignStore>()((set) => ({
     isRecognizing: false,
     isTranslating: false,
     confirmationPending: false,
+  }),
+}));
+
+// ── Eye-gaze interaction store ───────────────────────────────────────────────
+
+interface EyeStore {
+  gaze: { x: number; y: number; confidence: number } | null;
+  trackingStatus: "off" | "starting" | "tracking" | "lost";
+  targetCell: string | null;
+  dwellProgress: number;
+  pendingSelection: string | null;
+  settings: GazeSettings;
+  setGaze: (gaze: { x: number; y: number; confidence: number } | null) => void;
+  setTrackingStatus: (status: "off" | "starting" | "tracking" | "lost") => void;
+  setTargetCell: (targetCell: string | null) => void;
+  setDwellProgress: (progress: number) => void;
+  setPendingSelection: (selection: string | null) => void;
+  setSettings: (settings: Partial<GazeSettings>) => void;
+  resetSelection: () => void;
+}
+
+export const useEyeStore = create<EyeStore>()((set) => ({
+  gaze: null,
+  trackingStatus: "off",
+  targetCell: null,
+  dwellProgress: 0,
+  pendingSelection: null,
+  settings: {
+    dwellDuration: 1500,
+    gridSize: "4x4",
+    confirmSelections: true,
+    selectionCooldownMs: 900,
+    stabilityThreshold: 0.055,
+  },
+  setGaze: (gaze) => set({ gaze }),
+  setTrackingStatus: (trackingStatus) => set({ trackingStatus }),
+  setTargetCell: (targetCell) => set({ targetCell }),
+  setDwellProgress: (dwellProgress) => set({ dwellProgress }),
+  setPendingSelection: (pendingSelection) => set({ pendingSelection }),
+  setSettings: (settings) => set((state) => ({
+    settings: { ...state.settings, ...settings },
+  })),
+  resetSelection: () => set({
+    targetCell: null,
+    dwellProgress: 0,
+    pendingSelection: null,
   }),
 }));

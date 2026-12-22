@@ -4,7 +4,7 @@
  */
 
 import Dexie, { type Table } from "dexie";
-import type { AACCard, AACCategory, SentenceBuilderState, UserPreferences } from "@/types";
+import type { AACCard, AACCategory, CalibrationProfile, GazeSettings, UserPreferences } from "@/types";
 
 interface StoredSession {
   id: string;
@@ -19,6 +19,9 @@ class TapTalkDB extends Dexie {
   preferences!: Table<UserPreferences & { id: number }>;
   sessions!: Table<StoredSession>;
   pendingFeedback!: Table<{ id?: number; payload: object; createdAt: Date }>;
+  calibrationProfiles!: Table<CalibrationProfile>;
+  gazeSettings!: Table<GazeSettings & { id: number }>;
+  savedPhrases!: Table<{ id: string; text: string; language: string; usageCount: number }>;
 
   constructor() {
     super("TapTalkDB");
@@ -29,6 +32,12 @@ class TapTalkDB extends Dexie {
       preferences:     "++id",
       sessions:        "id, startedAt",
       pendingFeedback: "++id, createdAt",
+    });
+
+    this.version(2).stores({
+      calibrationProfiles: "id, calibrationStatus, completedAt",
+      gazeSettings: "++id",
+      savedPhrases: "id, language, usageCount",
     });
   }
 }

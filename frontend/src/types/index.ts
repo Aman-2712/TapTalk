@@ -104,3 +104,35 @@ export interface SentenceBuilderState {
   words: string[];
   language: SupportedLanguage;
 }
+
+export type GazeMode = "face";
+
+export interface CalibrationSample {
+  targetX: number;
+  targetY: number;
+  gazeX: number;
+  gazeY: number;
+  confidence: number;
+  timestamp: number;
+}
+
+export interface CalibrationProfile {
+  id: string;
+  calibrationStatus: "not_started" | "in_progress" | "completed";
+  gridSize: string;
+  dwellDuration: number;
+  trackingMode: GazeMode;
+  profileVersion: number;
+  completedAt: string | null;
+  samples: CalibrationSample[];
+  validationScore: number | null;
+  confirmSelections: boolean;
+}
+
+export interface GazeSettings {
+  dwellDuration: number;
+  gridSize: string;
+  confirmSelections: boolean;
+  selectionCooldownMs: number;
+  stabilityThreshold: number;
+}
