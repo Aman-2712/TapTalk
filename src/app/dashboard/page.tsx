@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import {
   Activity,
   ArrowRight,
+  Crosshair,
   LayoutGrid,
   Lock,
   SlidersHorizontal,
@@ -36,6 +37,13 @@ const WORKSPACE_TOOLS = [
     desc: "Tune grid density, interaction mode, dwell/scan timers, speech rate, pitch & offline voice.",
     icon: SlidersHorizontal,
     tag: "Adaptive",
+  },
+  {
+    href: "/calibration",
+    title: "Blink Calibration & Accuracy",
+    desc: "9-point eye calibration, 5-point pixel accuracy test (mean error & precision) & squint-safe mode auto-select.",
+    icon: Crosshair,
+    tag: "BLINK",
   },
   {
     href: "/analytics",

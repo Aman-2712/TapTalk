@@ -24,6 +24,7 @@ const PUBLIC_NAV_LINKS = [
 const APP_NAV_LINKS = [
   { href: "/dashboard", label: "Dashboard" },
   { href: "/board", label: "Board" },
+  { href: "/calibration", label: "Calibration" },
   { href: "/studio", label: "Studio" },
   { href: "/accessibility", label: "Accessibility" },
   { href: "/analytics", label: "Analytics" },
@@ -43,6 +44,7 @@ export function Navbar() {
   const isAppRoute =
     pathname.startsWith("/dashboard") ||
     pathname.startsWith("/board") ||
+    pathname.startsWith("/calibration") ||
     pathname.startsWith("/studio") ||
     pathname.startsWith("/accessibility") ||
     pathname.startsWith("/analytics");
