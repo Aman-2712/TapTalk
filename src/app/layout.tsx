@@ -19,7 +19,8 @@ export const metadata: Metadata = {
     "Affordable, offline-first assistive communication (AAC) SaaS platform for speech and communication disabilities (PS-HEALTH-04).",
   manifest: "/manifest.json",
   icons: {
-    icon: "/icon.svg",
+    icon: "/icon-192.png",
+    apple: "/icon-192.png",
   },
 };
 
