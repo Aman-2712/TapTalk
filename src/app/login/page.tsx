@@ -131,7 +131,7 @@ export default function LoginPage() {
         {/* Main auth layout */}
         <main className="flex flex-1 items-center justify-center py-10 sm:py-14">
           <div className="grid w-full max-w-4xl overflow-hidden rounded-3xl border border-[#184438] bg-[#0B2821] shadow-2xl shadow-black/40 lg:grid-cols-12">
-            {/* Left interactive preview panel */}
+            {/* Left concise showcase panel */}
             <section className="relative flex flex-col justify-between overflow-hidden bg-[#08201A] p-7 sm:p-9 lg:col-span-5 lg:border-r lg:border-[#184438]">
               <div className="pointer-events-none absolute -left-20 -top-20 h-56 w-56 rounded-full bg-[#34D399]/10 blur-3xl" />
 
@@ -148,67 +148,24 @@ export default function LoginPage() {
                   </span>
                 </div>
                 <h1 className="font-display text-3xl font-extrabold leading-tight tracking-tight text-[#ECEFED]">
-                  Welcome back to your{" "}
-                  <span className="text-[#34D399]">adaptive</span> voice studio
+                  Welcome back to{" "}
+                  <span className="text-[#34D399]">TapTalk.</span>
                 </h1>
                 <p className="text-sm leading-relaxed text-[#ECEFED]/75">
-                  Calibrate once and let BLINK auto-adapt to single-eye, squint,
-                  or head-pose tracking — with multilingual speech and instant
-                  caregiver alarms.
+                  Binocular eye-gaze tracking, instant blink-to-speak, and 5s/10s
+                  caregiver alerts — all offline-first.
                 </p>
-
-                {/* Live Capability Cards */}
-                <div className="grid grid-cols-1 gap-2.5 pt-2">
-                  {[
-                    {
-                      badge: "AUTO-ADAPT",
-                      title: "Single-Eye, Squint & Head Pose",
-                      sub: "Camera detects your natural eye & blink profile automatically",
-                    },
-                    {
-                      badge: "REAL-TIME",
-                      title: "5-Frame Median + One-Euro Gaze",
-                      sub: "Steady cursor lock with intentional blink confirmation",
-                    },
-                    {
-                      badge: "ALARM",
-                      title: "5s / 10s Siren + Shake-to-Stop",
-                      sub: "Broadcasts to 4 demo contacts + 2 custom numbers",
-                    },
-                  ].map((item) => (
-                    <div
-                      key={item.title}
-                      className="rounded-2xl border border-[#1E4D40]/90 bg-[#0B2821]/85 px-3.5 py-2.5 transition hover:border-[#34D399]/50"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="text-xs font-extrabold text-[#ECEFED]">
-                          {item.title}
-                        </p>
-                        <span className="rounded bg-[#123A30] px-1.5 py-0.5 font-mono text-[9px] font-bold text-[#34D399]">
-                          {item.badge}
-                        </span>
-                      </div>
-                      <p className="mt-0.5 text-[11px] text-[#ECEFED]/60">
-                        {item.sub}
-                      </p>
-                    </div>
-                  ))}
-                </div>
               </div>
 
-              <div className="relative mt-6 space-y-2.5 border-t border-[#184438] pt-5 text-xs text-[#ECEFED]/80">
-                <div className="flex items-start gap-2.5">
-                  <WifiOff className="mt-0.5 h-4 w-4 shrink-0 text-[#34D399]" />
-                  <span>
-                    <strong className="text-[#ECEFED]">Offline-first:</strong>{" "}
-                    Works completely local with FastAPI sync when online.
-                  </span>
+              <div className="relative mt-8 space-y-2.5 border-t border-[#184438] pt-5 text-xs text-[#ECEFED]/80">
+                <div className="flex items-center gap-2.5">
+                  <WifiOff className="h-4 w-4 shrink-0 text-[#34D399]" />
+                  <span>Works locally — zero cloud video upload.</span>
                 </div>
-                <div className="flex items-start gap-2.5">
-                  <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#34D399]" />
+                <div className="flex items-center gap-2.5">
+                  <ShieldCheck className="h-4 w-4 shrink-0 text-[#34D399]" />
                   <span>
-                    <strong className="text-[#ECEFED]">One-click demo:</strong>{" "}
-                    Hit <span className="text-[#34D399] font-bold">Demo Quick-Fill</span> to sign in instantly.
+                    Use <strong className="text-[#34D399]">Demo Quick-Fill</strong> to sign in right away.
                   </span>
                 </div>
               </div>

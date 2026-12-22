@@ -6,7 +6,12 @@ import type {
 import { EYE_GAZE_CONFIG } from "@/lib/eye-gaze/config";
 import { OneEuroFilter } from "@/lib/oneEuroFilter";
 
-export type TrackingEyeMode = "left" | "right" | "squint-single" | "head-pose";
+export type TrackingEyeMode =
+  | "binocular"
+  | "left"
+  | "right"
+  | "squint-single"
+  | "head-pose";
 
 export interface EyeGazeSample {
   x: number;

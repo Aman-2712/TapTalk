@@ -8,14 +8,10 @@ import {
   ArrowRight,
   Eye,
   EyeOff,
-  HeartHandshake,
   ShieldCheck,
-  Stethoscope,
-  User,
 } from "lucide-react";
 import { TapTalkLogo } from "@/components/TapTalkLogo";
 import { useTapTalkStore, type UserRole } from "@/store/useTapTalkStore";
-import { cn } from "@/lib/utils";
 
 interface DemoStoredUser {
   name: string;
@@ -26,32 +22,6 @@ interface DemoStoredUser {
 }
 
 const DEMO_USERS_KEY = "taptalk-demo-users";
-
-const ROLE_OPTIONS: {
-  value: UserRole;
-  label: string;
-  description: string;
-  icon: typeof User;
-}[] = [
-  {
-    value: "individual",
-    label: "Individual",
-    description: "Communicate with tap, dwell, or eye-blink alerts.",
-    icon: User,
-  },
-  {
-    value: "caregiver",
-    label: "Family Caregiver",
-    description: "Customize boards, phrases, and quick-help needs.",
-    icon: HeartHandshake,
-  },
-  {
-    value: "clinician",
-    label: "Speech Therapist / Clinic",
-    description: "Configure patient profiles and review analytics.",
-    icon: Stethoscope,
-  },
-];
 
 function readDemoUsers(): DemoStoredUser[] {
   if (typeof window === "undefined") return [];
@@ -72,7 +42,6 @@ export default function RegisterPage() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [role, setRole] = useState<UserRole>("caregiver");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -114,7 +83,7 @@ export default function RegisterPage() {
       name: trimmedName,
       email: trimmedEmail,
       password,
-      role,
+      role: "caregiver",
       createdAt: new Date().toISOString(),
     };
 
@@ -155,7 +124,7 @@ export default function RegisterPage() {
         {/* Main registration layout */}
         <main className="flex flex-1 items-center justify-center py-8 sm:py-12">
           <div className="grid w-full max-w-4xl overflow-hidden rounded-3xl border border-[#184438] bg-[#0B2821] shadow-2xl shadow-black/40 lg:grid-cols-12">
-            {/* Left info panel */}
+            {/* Left concise panel */}
             <section className="relative flex flex-col justify-between overflow-hidden bg-[#08201A] p-7 sm:p-9 lg:col-span-5 lg:border-r lg:border-[#184438]">
               <div className="pointer-events-none absolute -left-20 -top-20 h-56 w-56 rounded-full bg-[#34D399]/10 blur-3xl" />
 
@@ -172,41 +141,19 @@ export default function RegisterPage() {
                   </span>
                 </div>
                 <h1 className="font-display text-3xl font-extrabold leading-tight tracking-tight text-[#ECEFED]">
-                  Create your <span className="text-[#34D399]">adaptive</span>{" "}
-                  profile
+                  Start in <span className="text-[#34D399]">seconds.</span>
                 </h1>
                 <p className="text-sm leading-relaxed text-[#ECEFED]/75">
-                  Choose a role to tailor your assistive workspace. Your camera
-                  calibration, custom emotion tiles, and 4–6 emergency contacts
-                  stay saved offline on this device.
+                  One local workspace for eye-gaze tracking, custom needs, saved
+                  phrases, and emergency caregiver alerts.
                 </p>
-
-                <div className="grid grid-cols-1 gap-2 pt-1 text-xs">
-                  <div className="rounded-2xl border border-[#1E4D40] bg-[#0B2821]/85 px-3.5 py-2.5">
-                    <p className="font-extrabold text-[#34D399]">
-                      1. Calibrate Once
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-[#ECEFED]/65">
-                      BLINK detects single-eye, squint, or head-pose mode.
-                    </p>
-                  </div>
-                  <div className="rounded-2xl border border-[#1E4D40] bg-[#0B2821]/85 px-3.5 py-2.5">
-                    <p className="font-extrabold text-[#34D399]">
-                      2. Speak &amp; Alert Instantly
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-[#ECEFED]/65">
-                      Look, blink, speak in 3 languages &amp; trigger 5s/10s
-                      caregiver alarms.
-                    </p>
-                  </div>
-                </div>
               </div>
 
-              <div className="relative mt-6 rounded-2xl border border-[#184438] bg-[#0B2821] p-4 text-xs leading-relaxed text-[#ECEFED]/75">
-                <p className="font-bold text-[#34D399]">Local-First Profile</p>
+              <div className="relative mt-8 rounded-2xl border border-[#184438] bg-[#0B2821] p-4 text-xs leading-relaxed text-[#ECEFED]/75">
+                <p className="font-bold text-[#34D399]">Offline-First Ready</p>
                 <p className="mt-1">
-                  Saved in IndexedDB &amp; localStorage — works offline with
-                  optional FastAPI Expert Systems sync.
+                  Your calibration, custom emotion tiles, and 4–6 emergency
+                  contacts save directly in your browser.
                 </p>
               </div>
             </section>
@@ -292,45 +239,6 @@ export default function RegisterPage() {
                     </button>
                   </div>
                 </div>
-
-                <fieldset>
-                  <legend className="mb-2 block text-xs font-bold uppercase tracking-wider text-[#ECEFED]/75">
-                    Select Role
-                  </legend>
-                  <div className="grid gap-2.5 sm:grid-cols-3">
-                    {ROLE_OPTIONS.map((option) => {
-                      const Icon = option.icon;
-                      const active = role === option.value;
-                      return (
-                        <button
-                          key={option.value}
-                          type="button"
-                          onClick={() => setRole(option.value)}
-                          aria-pressed={active}
-                          className={cn(
-                            "flex flex-col items-start rounded-xl border p-3 text-left transition cursor-pointer",
-                            active
-                              ? "border-[#34D399] bg-[#123A30] ring-1 ring-[#34D399]/40"
-                              : "border-[#1E4D40] bg-[#08201A] hover:border-[#34D399]/50"
-                          )}
-                        >
-                          <Icon
-                            className={cn(
-                              "mb-2 h-4 w-4",
-                              active ? "text-[#34D399]" : "text-[#ECEFED]/60"
-                            )}
-                          />
-                          <span className="text-xs font-extrabold leading-snug text-[#ECEFED]">
-                            {option.label}
-                          </span>
-                          <span className="mt-1 text-[11px] leading-snug text-[#ECEFED]/60">
-                            {option.description}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </fieldset>
 
                 {error && (
                   <p

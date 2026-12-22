@@ -242,11 +242,9 @@ export function CalibrationRoute() {
         const recommendedMode: EyeGazeProfile["recommendedMode"] =
           avgLeft < 0.055 && avgRight < 0.055
             ? "head-pose"
-            : Math.abs(avgLeft - avgRight) > 0.025
+            : Math.abs(avgLeft - avgRight) > 0.035
             ? "squint-single"
-            : avgLeft >= avgRight
-            ? "left"
-            : "right";
+            : "binocular";
 
         const profile: EyeGazeProfile = {
           id: crypto.randomUUID(),

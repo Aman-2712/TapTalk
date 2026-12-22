@@ -118,6 +118,10 @@ function getActiveGazeInput(
   if (mode === "head-pose") {
     return null; // Handled directly via screen-relative head yaw/pitch
   }
+  if (mode === "binocular") {
+    // 1:1 match with calibration's binocular (left + right)/2 iris average
+    return { x: sample.x, y: sample.y };
+  }
   if (mode === "left") {
     if (sample.leftX === null || sample.leftY === null) return null;
     return { x: sample.leftX, y: sample.leftY };
@@ -141,7 +145,7 @@ function isSelectedEyeBlinking(
   mode: TrackingEyeMode,
   baselineOpenRatio: number
 ): boolean {
-  const adaptiveRatioCut = Math.max(0.055, baselineOpenRatio * 0.6);
+  const adaptiveRatioCut = Math.max(0.055, baselineOpenRatio * 0.62);
   const leftBlink =
     sample.leftBlinkScore > BLINK_SCORE_THRESHOLD ||
     (sample.leftX !== null && sample.leftOpenRatio < adaptiveRatioCut);
@@ -149,6 +153,13 @@ function isSelectedEyeBlinking(
     sample.rightBlinkScore > BLINK_SCORE_THRESHOLD ||
     (sample.rightX !== null && sample.rightOpenRatio < adaptiveRatioCut);
 
+  if (mode === "binocular") {
+    // Natural both-eye blink (or strong combined blink blendshape)
+    return (
+      (leftBlink && rightBlink) ||
+      (sample.leftBlinkScore + sample.rightBlinkScore) / 2 > BLINK_SCORE_THRESHOLD
+    );
+  }
   if (mode === "left") return leftBlink;
   if (mode === "right") return rightBlink;
   if (mode === "squint-single") {
@@ -159,6 +170,8 @@ function isSelectedEyeBlinking(
 
 function getModeLabel(mode: TrackingEyeMode): string {
   switch (mode) {
+    case "binocular":
+      return "Binocular Both-Eyes + Blink";
     case "left":
       return "Left-Eye Precision + Blink";
     case "right":
@@ -190,7 +203,7 @@ export function LiveRoute() {
   );
 
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>("__all__");
-  const [eyeMode, setEyeMode] = useState<TrackingEyeMode>("left");
+  const [eyeMode, setEyeMode] = useState<TrackingEyeMode>("binocular");
   const [confirmMode, setConfirmMode] = useState<"blink" | "dwell">("blink");
   const [focusedCardId, setFocusedCardId] = useState<string | null>(null);
   const [dwellProgress, setDwellProgress] = useState(0);
@@ -199,6 +212,8 @@ export function LiveRoute() {
   const [gazePosition, setGazePosition] = useState<{ x: number; y: number } | null>(
     null
   );
+  const cursorTargetRef = useRef<{ x: number; y: number } | null>(null);
+  const cursorDomRef = useRef<HTMLDivElement | null>(null);
   const [showAddNeed, setShowAddNeed] = useState(false);
   const [newNeedLabel, setNewNeedLabel] = useState("");
   const [newNeedEmoji, setNewNeedEmoji] = useState("🫶");
@@ -259,8 +274,12 @@ export function LiveRoute() {
           return;
         }
         setProfile(latestProfile);
-        if (latestProfile.recommendedMode) {
-          setEyeMode(latestProfile.recommendedMode);
+        // Only override binocular default if squint/head-pose was detected; older "left"/"right" profiles upgrade to binocular
+        const detected = latestProfile.recommendedMode;
+        if (detected === "squint-single" || detected === "head-pose" || detected === "binocular") {
+          setEyeMode(detected);
+        } else {
+          setEyeMode("binocular");
         }
         setCategories(savedCategories);
         setCards(savedCards);
@@ -321,6 +340,30 @@ export function LiveRoute() {
     },
     []
   );
+
+  // RealEye-grade 60fps spring/lerp interpolation loop for ultra-smooth cursor glide
+  useEffect(() => {
+    let rafId = 0;
+    let curr: { x: number; y: number } | null = null;
+    const step = () => {
+      const target = cursorTargetRef.current;
+      const el = cursorDomRef.current;
+      if (target && el) {
+        if (!curr) {
+          curr = { ...target };
+        } else {
+          curr.x += (target.x - curr.x) * 0.22;
+          curr.y += (target.y - curr.y) * 0.22;
+        }
+        el.style.transform = `translate3d(${curr.x - 12}px, ${curr.y - 12}px, 0)`;
+      } else {
+        curr = null;
+      }
+      rafId = window.requestAnimationFrame(step);
+    };
+    rafId = window.requestAnimationFrame(step);
+    return () => window.cancelAnimationFrame(rafId);
+  }, []);
 
   // Recenter head-pose origin whenever switching into head-pose mode
   useEffect(() => {
@@ -435,6 +478,7 @@ export function LiveRoute() {
       smoothedPosRef.current = { x: fx, y: fy };
     }
     setGazePosition({ x, y });
+    cursorTargetRef.current = { x, y };
 
     // 4. Hit-test divided grid cell with lock grace period
     const bounds = gridRef.current.getBoundingClientRect();
@@ -464,15 +508,17 @@ export function LiveRoute() {
       return;
     }
 
-    // Gentle magnetic snap (25%) toward the locked cell center for ultra-calm stability
+    // Gentle magnetic snap (35%) toward the locked cell center for calm RealEye-style lock
     if (button) {
       const rect = button.getBoundingClientRect();
       const cx = rect.left + rect.width / 2;
       const cy = rect.top + rect.height / 2;
-      setGazePosition({
-        x: x * 0.75 + cx * 0.25,
-        y: y * 0.75 + cy * 0.25,
-      });
+      const snapped = {
+        x: x * 0.65 + cx * 0.35,
+        y: y * 0.65 + cy * 0.35,
+      };
+      setGazePosition(snapped);
+      cursorTargetRef.current = snapped;
     }
 
     lastLockedCardRef.current = card.id;
@@ -1132,11 +1178,12 @@ export function LiveRoute() {
         </section>
       </div>
 
-      {/* Ultra-smooth GPU Gaze Cursor */}
+      {/* Ultra-smooth 60fps RealEye-Style GPU Gaze Cursor */}
       {gazePosition && trackingOn && !camera.stale && (
         <div
+          ref={cursorDomRef}
           aria-hidden="true"
-          className={`pointer-events-none fixed left-0 top-0 z-50 h-6 w-6 rounded-full border-[3px] border-white shadow-[0_0_0_3px_#061814] transition-transform duration-75 ease-out will-change-transform ${
+          className={`pointer-events-none fixed left-0 top-0 z-50 h-6 w-6 rounded-full border-[3px] border-white shadow-[0_0_0_3px_#061814] will-change-transform ${
             blinkDetected ? "scale-125 bg-yellow-300" : "bg-mint"
           }`}
           style={{
