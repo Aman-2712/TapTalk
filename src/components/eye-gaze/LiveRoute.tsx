@@ -55,11 +55,10 @@ import type {
 
 const LANGUAGES: LanguageCode[] = ["en", "te", "hi"];
 const REPEAT_STORAGE_KEY = "taptalk-alert-repeat";
-const DEADZONE_PX = 22;
+const DEADZONE_PX = 18;
 const MEDIAN_WINDOW = 5;
-const BLINK_SCORE_THRESHOLD = 0.38;
-const BLINK_MIN_HOLD_MS = 90;
-const LOCK_GRACE_MS = 450;
+const BLINK_SCORE_THRESHOLD = 0.34;
+const LOCK_GRACE_MS = 650;
 
 const CATEGORY_ICONS = {
   HeartHandshake,
@@ -145,7 +144,7 @@ function isSelectedEyeBlinking(
   mode: TrackingEyeMode,
   baselineOpenRatio: number
 ): boolean {
-  const adaptiveRatioCut = Math.max(0.055, baselineOpenRatio * 0.62);
+  const adaptiveRatioCut = Math.max(0.045, baselineOpenRatio * 0.5);
   const leftBlink =
     sample.leftBlinkScore > BLINK_SCORE_THRESHOLD ||
     (sample.leftX !== null && sample.leftOpenRatio < adaptiveRatioCut);
@@ -154,11 +153,8 @@ function isSelectedEyeBlinking(
     (sample.rightX !== null && sample.rightOpenRatio < adaptiveRatioCut);
 
   if (mode === "binocular") {
-    // Natural both-eye blink (or strong combined blink blendshape)
-    return (
-      (leftBlink && rightBlink) ||
-      (sample.leftBlinkScore + sample.rightBlinkScore) / 2 > BLINK_SCORE_THRESHOLD
-    );
+    const avgScore = (sample.leftBlinkScore + sample.rightBlinkScore) / 2;
+    return avgScore >= BLINK_SCORE_THRESHOLD || (leftBlink && rightBlink);
   }
   if (mode === "left") return leftBlink;
   if (mode === "right") return rightBlink;
@@ -247,7 +243,7 @@ export function LiveRoute() {
   const sentence = sentenceText(sentenceStrip, language);
 
   const dwellStartRef = useRef<number | null>(null);
-  const blinkStartRef = useRef<number | null>(null);
+  const wasBlinkingRef = useRef<boolean>(false);
   const lastActivatedAtRef = useRef(Number.NEGATIVE_INFINITY);
   const activationLatchRef = useRef<string | null>(null);
   const lastLockedCardRef = useRef<string | null>(null);
@@ -397,7 +393,7 @@ export function LiveRoute() {
       !gridRef.current
     ) {
       dwellStartRef.current = null;
-      blinkStartRef.current = null;
+      wasBlinkingRef.current = false;
       setBlinkDetected(false);
       setFocusedCardId(null);
       setDwellProgress(0);
@@ -405,10 +401,15 @@ export function LiveRoute() {
       return;
     }
 
-    // 1. Update rolling open-eye baseline & detect intentional blink independently
+    // 1. Update rolling open-eye baseline & edge-triggered neural blendshape blink detection
     const openCandidate = Math.max(sample.leftOpenRatio, sample.rightOpenRatio);
-    if (openCandidate > 0.07 && sample.leftBlinkScore < 0.28 && sample.rightBlinkScore < 0.28) {
-      baselineOpenRef.current = baselineOpenRef.current * 0.9 + openCandidate * 0.1;
+    if (
+      openCandidate > 0.07 &&
+      sample.leftBlinkScore < 0.25 &&
+      sample.rightBlinkScore < 0.25
+    ) {
+      baselineOpenRef.current =
+        baselineOpenRef.current * 0.9 + openCandidate * 0.1;
     }
 
     const blinkingNow = isSelectedEyeBlinking(
@@ -417,19 +418,18 @@ export function LiveRoute() {
       baselineOpenRef.current
     );
     if (blinkingNow) {
-      if (blinkStartRef.current === null) blinkStartRef.current = sample.timestamp;
-      const heldMs = sample.timestamp - blinkStartRef.current;
-      const isValidBlink = heldMs >= BLINK_MIN_HOLD_MS;
-      setBlinkDetected(isValidBlink);
+      const risingEdge = !wasBlinkingRef.current;
+      wasBlinkingRef.current = true;
+      setBlinkDetected(true);
 
-      // Keep lock valid across brief blink transitions
+      // Fire immediately on rising blink edge for locked tile (with refractory cooldown)
       const lockedId =
         performance.now() - lastLockedAtRef.current < 2500
           ? lastLockedCardRef.current
           : null;
       if (
         confirmMode === "blink" &&
-        isValidBlink &&
+        risingEdge &&
         lockedId &&
         performance.now() - lastActivatedAtRef.current >
           EYE_GAZE_CONFIG.dwellCooldownMs
@@ -437,12 +437,11 @@ export function LiveRoute() {
         const lockedCard = visibleCards.find((c) => c.id === lockedId);
         if (lockedCard) {
           activateCard(lockedCard, getModeLabel(eyeMode));
-          blinkStartRef.current = null;
         }
       }
       return;
     } else {
-      blinkStartRef.current = null;
+      wasBlinkingRef.current = false;
       setBlinkDetected(false);
     }
 
@@ -461,16 +460,16 @@ export function LiveRoute() {
       rawX = Math.max(0, Math.min(window.innerWidth, normX * window.innerWidth));
       rawY = Math.max(0, Math.min(window.innerHeight, normY * window.innerHeight));
     } else {
-      if (sample.quality < 0.35 || sample.headMovement) return;
+      if (sample.quality < 0.25) return;
       const input = getActiveGazeInput(sample, eyeMode);
       if (!input) return;
       const mapped = mapGazeWithProfile(profile, input);
-      // Gentle head-shift parallax compensation relative to calibration baseline
+      // Compensate head translation relative to calibration baseline so posture shifts stay accurate
       const headCompX = profile.baselineHead
-        ? (sample.faceCenterX - profile.baselineHead.x) * 0.75
+        ? (sample.faceCenterX - profile.baselineHead.x) * 1.15
         : 0;
       const headCompY = profile.baselineHead
-        ? -(sample.faceCenterY - profile.baselineHead.y) * 0.75
+        ? -(sample.faceCenterY - profile.baselineHead.y) * 1.15
         : 0;
       const normX = mapped.x + headCompX + driftOffset.dx;
       const normY = mapped.y + headCompY + driftOffset.dy;
