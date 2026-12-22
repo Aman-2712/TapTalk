@@ -1,35 +1,12 @@
 import Link from "next/link";
-import {
-  ArrowRight,
-  ArrowUpRight,
-  ShieldCheck,
-  WifiOff,
-} from "lucide-react";
+import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { Navbar } from "@/components/home/Navbar";
 import { HeroPlayground } from "@/components/home/HeroPlayground";
 import { EyeGazeChannel } from "@/components/home/EyeGazeChannel";
 import { HandshakeBridge } from "@/components/home/HandshakeBridge";
-import { BentoShowcase } from "@/components/home/BentoShowcase";
+import { EmergencyAlertSection } from "@/components/home/EmergencyAlertSection";
 import { PricingSection } from "@/components/home/PricingSection";
 import { TapTalkLogo } from "@/components/TapTalkLogo";
-
-const WORKFLOW_STEPS = [
-  {
-    num: "01",
-    title: "Personalize",
-    desc: "Caregivers or therapists tailor symbols, real family photos, everyday phrases, and grid density in minutes — then lock editing with a PIN.",
-  },
-  {
-    num: "02",
-    title: "Communicate Offline",
-    desc: "Runs on any budget phone, tablet, or browser with zero internet via IndexedDB + Service Workers. Tap, dwell, or auto-scan to speak instantly.",
-  },
-  {
-    num: "03",
-    title: "Measure & Adapt",
-    desc: "Review taps-to-message, top daily needs, and speech pacing progress aligned with the WHO Assistive Technology Assessment toolkit.",
-  },
-];
 
 export default function HomePage() {
   return (
@@ -37,8 +14,8 @@ export default function HomePage() {
       <Navbar />
 
       <main>
-        {/* 1. Unified Deep Pine (#061814) Full-Viewport Hero */}
-        <section className="bg-pine-grid relative flex min-h-screen w-full items-center border-b border-cloud/15 bg-pine pt-24 pb-12 text-cloud">
+        {/* 1. Unified Deep Pine (#061814) Full-Viewport Hero — fades smoothly into Smoke White */}
+        <section className="bg-pine-grid relative flex min-h-screen w-full items-center bg-pine pt-24 pb-24 text-cloud">
           <div className="mx-auto grid w-full max-w-7xl grid-cols-1 items-center gap-10 px-6 sm:px-10 lg:grid-cols-12 lg:gap-8 lg:px-8">
             {/* Left Copy Column */}
             <div className="flex flex-col justify-between lg:col-span-6">
@@ -71,10 +48,10 @@ export default function HomePage() {
                     <ArrowRight className="h-4 w-4" />
                   </Link>
                   <a
-                    href="#studio"
+                    href="#eye-gaze"
                     className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl border-2 border-cloud/30 bg-transparent px-5 text-sm font-bold text-cloud transition hover:border-mint hover:text-mint sm:w-auto"
                   >
-                    <span>Explore Modules</span>
+                    <span>See Eye-Gaze Demo</span>
                   </a>
                 </div>
               </div>
@@ -99,102 +76,66 @@ export default function HomePage() {
               </div>
             </div>
 
-            {/* Right Live Silver Voice Synthesis Column (no white panel!) */}
+            {/* Right Live 3D Particle Sphere Column */}
             <div className="flex items-center justify-center lg:col-span-6">
               <HeroPlayground />
             </div>
           </div>
+
+          {/* Smooth vertical fade into Smoke White (#ECEFED) — ZERO hard border line! */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-b from-transparent via-[#061814]/45 to-[#ECEFED]"
+          />
         </section>
 
-        {/* 2. Eye-Gaze Communication Channel & Phrasal/Verbal Handshake Bridge */}
+        {/* 2. Smoke White — Open Surface Eye-Contact & Blink Communication Grid */}
         <EyeGazeChannel />
+
+        {/* 3. Deep Pine — Enlarged Handshake Bridge & Adaptive Phrasal Communication */}
         <HandshakeBridge />
 
-        {/* 3. Interactive 4-Portal Bento Showcase */}
-        <BentoShowcase />
+        {/* 4. Smoke White — Home-Radius Emergency Alert Network (replaces old Bento) */}
+        <EmergencyAlertSection />
 
-        {/* 5. How It Works (Deep Pine Band) */}
-        <section
-          id="workflow"
-          className="bg-pine-grid border-y-2 border-cloud/15 bg-pine py-20 text-cloud"
-        >
+        {/* 5. Smoke White — SaaS Pricing */}
+        <div className="border-t border-pine/10 bg-cloud">
+          <PricingSection />
+        </div>
+
+        {/* 6. Deep Pine — Final CTA */}
+        <section className="bg-cloud pb-20">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="mb-12 flex flex-col justify-between gap-4 md:flex-row md:items-end">
-              <div className="max-w-xl space-y-3">
-                <p className="font-display text-xs font-bold uppercase tracking-[0.2em] text-mint">
-                  How It Works
-                </p>
-                <h2 className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl">
-                  From first setup to confident daily speech in three steps.
-                </h2>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-cloud/15 bg-cloud/10 px-3.5 py-2 text-xs font-bold text-cloud">
-                  <WifiOff className="h-3.5 w-3.5 text-mint" /> Zero Wi-Fi Needed
-                </span>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-cloud/15 bg-cloud/10 px-3.5 py-2 text-xs font-bold text-cloud">
-                  <ShieldCheck className="h-3.5 w-3.5 text-mint" /> Local Data Privacy
-                </span>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-              {WORKFLOW_STEPS.map((step) => (
-                <div
-                  key={step.num}
-                  className="flex flex-col justify-between rounded-[24px] border border-cloud/15 bg-cloud/5 p-6 sm:p-7"
+            <div className="bg-pine-grid rounded-[32px] bg-pine px-6 py-14 text-center text-cloud shadow-[0_14px_0_0_#34D399] sm:px-12 sm:py-16">
+              <p className="font-display text-xs font-bold uppercase tracking-[0.22em] text-mint">
+                Ready To Demo Live
+              </p>
+              <h2 className="mx-auto mt-3 max-w-2xl font-display text-3xl font-extrabold tracking-tight sm:text-5xl">
+                Give every thought a voice.
+              </h2>
+              <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-cloud/80 sm:text-base">
+                Open the full-screen TapTalk communicator right now — switch
+                languages, test auto-scan, adjust speech pacing, and turn off
+                Wi-Fi to see offline mode in action.
+              </p>
+              <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+                <Link
+                  href="/board"
+                  className="inline-flex h-12 items-center gap-2 rounded-xl bg-mint px-7 text-sm font-extrabold text-pine transition hover:bg-mint-hover"
                 >
-                  <div className="space-y-4">
-                    <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-mint font-display text-base font-extrabold text-pine">
-                      {step.num}
-                    </span>
-                    <h3 className="font-display text-xl font-bold text-cloud">
-                      {step.title}
-                    </h3>
-                    <p className="text-sm leading-relaxed text-cloud/80">
-                      {step.desc}
-                    </p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* 6. SaaS Pricing */}
-        <PricingSection />
-
-        {/* 7. Final Emotional CTA */}
-        <section className="mx-auto max-w-7xl px-4 pb-20 sm:px-6 lg:px-8">
-          <div className="bg-pine-grid rounded-[32px] bg-pine px-6 py-14 text-center text-cloud shadow-[0_14px_0_0_#34D399] sm:px-12 sm:py-16">
-            <p className="font-display text-xs font-bold uppercase tracking-[0.22em] text-mint">
-              Ready To Demo Live
-            </p>
-            <h2 className="mx-auto mt-3 max-w-2xl font-display text-3xl font-extrabold tracking-tight sm:text-5xl">
-              Give every thought a voice.
-            </h2>
-            <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-cloud/80 sm:text-base">
-              Open the full-screen TapTalk communicator right now — switch
-              languages, test auto-scan, adjust speech pacing, and turn off
-              Wi-Fi to see offline mode in action.
-            </p>
-            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-              <Link
-                href="/board"
-                className="inline-flex h-12 items-center gap-2 rounded-xl bg-mint px-7 text-sm font-extrabold text-pine transition hover:bg-mint-hover"
-              >
-                <span>Open Full Communicator</span>
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-              <a
-                href="https://github.com/Aman-2712/TapTalk"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex h-12 items-center gap-2 rounded-xl border-2 border-cloud/30 px-6 text-sm font-bold text-cloud transition hover:border-mint hover:text-mint"
-              >
-                <span>View GitHub Repo</span>
-                <ArrowUpRight className="h-4 w-4" />
-              </a>
+                  <span>Open Full Communicator</span>
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+                <a
+                  href="https://github.com/Aman-2712/TapTalk"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex h-12 items-center gap-2 rounded-xl border-2 border-cloud/30 px-6 text-sm font-bold text-cloud transition hover:border-mint hover:text-mint"
+                >
+                  <span>View GitHub Repo</span>
+                  <ArrowUpRight className="h-4 w-4" />
+                </a>
+              </div>
             </div>
           </div>
         </section>
