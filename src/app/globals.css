@@ -16,10 +16,10 @@
  */
 
 :root {
-  /* TapTalk Pure 45 / 45 / 10 Color System (Cloud White + #061814 Pine + Mint) */
-  --cloud: #f6f9f8;
-  --cloud-card: #ffffff;
-  --cloud-border: #d7e3df;
+  /* TapTalk Pure 45 / 45 / 10 Color System (Smoke White + #061814 Pine + Mint) */
+  --cloud: #ecefed;
+  --cloud-card: #f2f4f3;
+  --cloud-border: #cfd8d5;
 
   --pine: #061814;
 

@@ -24,6 +24,7 @@ const NAV_LINKS = [
 
 export function Navbar() {
   const pathname = usePathname();
+  const isHome = pathname === "/";
   const isOnline = useTapTalkStore((state) => state.isOnline);
   const contrast = useTapTalkStore((state) => state.accessibility.contrast);
   const updateAccessibility = useTapTalkStore(
@@ -32,10 +33,17 @@ export function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-50 border-b border-cloud-border bg-cloud/95 backdrop-blur-md">
+    <header
+      className={cn(
+        "z-50 transition-colors duration-300",
+        isHome
+          ? "fixed inset-x-0 top-0 border-b border-transparent bg-gradient-to-b from-[#061814] via-[#061814]/85 to-transparent"
+          : "sticky top-0 border-b border-cloud-border bg-cloud/95 backdrop-blur-md"
+      )}
+    >
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2.5 sm:px-6 sm:py-3 lg:px-8">
         <Link href="/" className="shrink-0" aria-label="TapTalk home">
-          <TapTalkLogo />
+          <TapTalkLogo inverted={isHome} />
         </Link>
 
         {/* Desktop Multi-Page Navigation */}
@@ -51,9 +59,13 @@ export function Navbar() {
                 href={link.href}
                 className={cn(
                   "rounded-xl px-3.5 py-2 text-sm font-bold transition whitespace-nowrap",
-                  active
-                    ? "bg-pine text-cloud"
-                    : "text-pine/85 hover:bg-mint-soft/70 hover:text-pine"
+                  isHome
+                    ? active
+                      ? "bg-[#ECEFED] text-pine"
+                      : "text-[#ECEFED]/85 hover:bg-white/10 hover:text-[#ECEFED]"
+                    : active
+                      ? "bg-pine text-cloud"
+                      : "text-pine/85 hover:bg-mint-soft/70 hover:text-pine"
                 )}
               >
                 {link.label}
@@ -67,9 +79,13 @@ export function Navbar() {
           <span
             className={cn(
               "hidden items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold lg:inline-flex whitespace-nowrap",
-              isOnline
-                ? "border-cloud-border bg-cloud-card text-pine"
-                : "border-pine bg-pine text-cloud"
+              isHome
+                ? isOnline
+                  ? "border-white/15 bg-white/8 text-[#ECEFED] backdrop-blur-sm"
+                  : "border-mint/50 bg-[#061814]/80 text-[#ECEFED]"
+                : isOnline
+                  ? "border-cloud-border bg-cloud-card text-pine"
+                  : "border-pine bg-pine text-cloud"
             )}
             title={
               isOnline
@@ -78,7 +94,12 @@ export function Navbar() {
             }
           >
             {isOnline ? (
-              <Wifi className="h-3.5 w-3.5 text-pine" />
+              <Wifi
+                className={cn(
+                  "h-3.5 w-3.5",
+                  isHome ? "text-mint" : "text-pine"
+                )}
+              />
             ) : (
               <WifiOff className="h-3.5 w-3.5 text-mint" />
             )}
@@ -103,8 +124,12 @@ export function Navbar() {
             className={cn(
               "inline-flex h-10 w-10 items-center justify-center rounded-xl border transition cursor-pointer sm:h-11 sm:w-11",
               contrast === "high"
-                ? "border-pine bg-pine text-mint"
-                : "border-cloud-border bg-cloud-card text-pine hover:border-pine"
+                ? isHome
+                  ? "border-mint bg-mint text-pine"
+                  : "border-pine bg-pine text-mint"
+                : isHome
+                  ? "border-white/15 bg-white/8 text-[#ECEFED] hover:border-mint/60 hover:bg-white/15"
+                  : "border-cloud-border bg-cloud-card text-pine hover:border-pine"
             )}
           >
             <Contrast className="h-4 w-4" />
@@ -123,7 +148,12 @@ export function Navbar() {
             onClick={() => setMenuOpen((prev) => !prev)}
             aria-label="Toggle navigation menu"
             aria-expanded={menuOpen}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-cloud-border bg-cloud-card text-pine lg:hidden cursor-pointer sm:h-11 sm:w-11"
+            className={cn(
+              "inline-flex h-10 w-10 items-center justify-center rounded-xl border lg:hidden cursor-pointer sm:h-11 sm:w-11",
+              isHome
+                ? "border-white/15 bg-white/8 text-[#ECEFED] hover:bg-white/15"
+                : "border-cloud-border bg-cloud-card text-pine"
+            )}
           >
             {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
@@ -134,7 +164,12 @@ export function Navbar() {
       {menuOpen && (
         <nav
           aria-label="Mobile navigation"
-          className="border-t border-cloud-border bg-cloud-card px-4 py-3 lg:hidden"
+          className={cn(
+            "border-t px-4 py-3 lg:hidden",
+            isHome
+              ? "border-white/10 bg-[#061814]/95 backdrop-blur-md"
+              : "border-cloud-border bg-cloud-card"
+          )}
         >
           <div className="flex flex-col gap-1">
             {NAV_LINKS.map((link) => {
@@ -146,9 +181,13 @@ export function Navbar() {
                   onClick={() => setMenuOpen(false)}
                   className={cn(
                     "rounded-xl px-4 py-3 text-sm font-bold transition",
-                    active
-                      ? "bg-pine text-cloud"
-                      : "text-pine hover:bg-mint-soft"
+                    isHome
+                      ? active
+                        ? "bg-mint text-pine"
+                        : "text-[#ECEFED] hover:bg-white/10"
+                      : active
+                        ? "bg-pine text-cloud"
+                        : "text-pine hover:bg-mint-soft"
                   )}
                 >
                   {link.label}
