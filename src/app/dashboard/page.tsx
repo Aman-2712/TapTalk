@@ -151,7 +151,7 @@ function DashboardContent() {
       const result = await constructAdaptiveMessage(
         ["I", "need", "water"],
         language,
-        true
+        false
       );
       setProbeResult(result);
     } finally {

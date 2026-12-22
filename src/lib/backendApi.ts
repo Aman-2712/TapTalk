@@ -70,7 +70,7 @@ export const EXPERT_SYSTEMS_CATALOG: ExpertSystemDescriptor[] = [
 async function fetchWithTimeout(
   url: string,
   options: RequestInit = {},
-  timeoutMs = 2200
+  timeoutMs = 4500
 ): Promise<Response> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
