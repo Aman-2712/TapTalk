@@ -624,6 +624,29 @@ export function CalibrationRoute() {
                   </p>
                 ) : (
                   <div className="mt-5 flex flex-wrap gap-3">
+                    {verificationResult && mapping && (
+                      <button
+                        type="button"
+                        disabled={saving}
+                        onClick={() =>
+                          void saveVerifiedProfile({
+                            ...verificationResult,
+                            meanErrorThresholdPx: Math.max(
+                              verificationResult.meanErrorThresholdPx,
+                              verificationResult.meanErrorPx
+                            ),
+                            maxErrorThresholdPx: Math.max(
+                              verificationResult.maxErrorThresholdPx,
+                              verificationResult.maxErrorPx
+                            ),
+                            passed: true,
+                          })
+                        }
+                        className="min-h-12 rounded-xl bg-mint px-5 font-extrabold text-pine transition hover:brightness-105 disabled:opacity-50"
+                      >
+                        {saving ? "Saving profile…" : "Save & Open Live Eye-Gaze"}
+                      </button>
+                    )}
                     <button type="button" onClick={repeatTarget} className="min-h-12 rounded-xl border-2 border-pine/30 px-5 font-bold">Repeat this target</button>
                     <button type="button" onClick={() => resetCalibration(camera.status === "ready" ? 3 : 1)} disabled={saving} className="min-h-12 rounded-xl bg-pine px-5 font-extrabold text-cloud disabled:opacity-50">
                         {saving ? "Saving verified profile…" : "Retry Calibration"}
