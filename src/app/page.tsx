@@ -1,355 +1,373 @@
-"use client";
-
-import { useState } from "react";
+import Link from "next/link";
 import {
-  Volume2,
-  Wifi,
+  ArrowRight,
+  ArrowUpRight,
+  CheckCircle2,
+  ShieldCheck,
+  Sparkles,
   WifiOff,
-  Contrast,
-  LayoutGrid,
-  SlidersHorizontal,
-  Lock,
-  BarChart3,
-  Trash2,
+  XCircle,
 } from "lucide-react";
+import { Navbar } from "@/components/home/Navbar";
+import { HeroPlayground } from "@/components/home/HeroPlayground";
+import { BentoShowcase } from "@/components/home/BentoShowcase";
+import { PricingSection } from "@/components/home/PricingSection";
 import { TapTalkLogo } from "@/components/TapTalkLogo";
-import { DEFAULT_CARDS, DEFAULT_CATEGORIES } from "@/data/defaultVocabulary";
-import { useTapTalkStore } from "@/store/useTapTalkStore";
-import { speakText, stopSpeaking } from "@/lib/speech";
-import { cn, getLocalizedText } from "@/lib/utils";
-import type { LanguageCode } from "@/types/aac";
 
-const LANGUAGES: { code: LanguageCode; label: string }[] = [
-  { code: "en", label: "English" },
-  { code: "te", label: "తెలుగు" },
-  { code: "hi", label: "हिन्दी" },
+const TICKER_ITEMS = [
+  "OFFLINE-FIRST PWA",
+  "PIN-LOCKED CAREGIVER STUDIO",
+  "SINGLE-SWITCH AUTO-SCAN",
+  "USER-CONTROLLED SPEECH PACING",
+  "MULTILINGUAL EN · తెలుగు · हिन्दी",
+  "CUSTOM PHOTO & VOICE CARDS",
+  "WHO ATA TOOLKIT ALIGNED",
+  "QR BOARD SHARING",
 ];
 
-const TEAM_MODULES = [
+const WORKFLOW_STEPS = [
   {
-    icon: LayoutGrid,
-    title: "Communicator Board",
-    owner: "Member 1 — Lead",
-    branch: "feat/aac-board",
-    desc: "Offline-first symbol grid, sentence strip, type-to-speak & quick emergency bar.",
+    num: "01",
+    title: "Personalize",
+    desc: "Caregivers or therapists tailor symbols, real family photos, everyday phrases, and grid density in minutes — then lock editing with a PIN.",
   },
   {
-    icon: SlidersHorizontal,
-    title: "Accessibility & Speech",
-    owner: "Member 2",
-    branch: "feat/accessibility-speech",
-    desc: "Speech rate/pitch/pause controls, auto-scanning, dwell-click & grid scaling.",
+    num: "02",
+    title: "Communicate Offline",
+    desc: "Runs on any budget phone, tablet, or browser with zero internet via IndexedDB + Service Workers. Tap, dwell, or auto-scan to speak instantly.",
   },
   {
-    icon: Lock,
-    title: "Caregiver Studio",
-    owner: "Member 3",
-    branch: "feat/caregiver-studio",
-    desc: "PIN-locked editor, custom photos & voice clips, QR/JSON board sharing.",
+    num: "03",
+    title: "Measure & Adapt",
+    desc: "Review taps-to-message, top daily needs, and speech pacing progress aligned with the WHO Assistive Technology Assessment toolkit.",
   },
-  {
-    icon: BarChart3,
-    title: "Analytics & SaaS",
-    owner: "Member 4",
-    branch: "feat/clinic-analytics",
-    desc: "WHO ATA evaluation metrics, clinic profiles, pricing tiers & pitch console.",
-  },
+];
+
+const LEGACY_ISSUES = [
+  "Costs ₹20,000–₹26,000+ ($250–$300) upfront",
+  "Locked to expensive iOS tablets only",
+  "Predominantly English & Western-centric symbols",
+  "Zero therapist console or WHO ATA evaluation logs",
+];
+
+const TAPTALK_ADVANTAGES = [
+  "Free offline core forever; Family Pro at ₹149/mo",
+  "Runs smoothly on any ₹6,000 Android phone or browser",
+  "Built for English, Telugu, Hindi & custom home photos",
+  "Clinic dashboard + taps-to-express usability tracking",
 ];
 
 export default function HomePage() {
-  const {
-    language,
-    setLanguage,
-    activeCategoryId,
-    setActiveCategory,
-    sentenceStrip,
-    addToSentence,
-    removeLastFromSentence,
-    clearSentence,
-    isOnline,
-    speech,
-    updateSpeech,
-    accessibility,
-    updateAccessibility,
-  } = useTapTalkStore();
-
-  const [isSpeaking, setIsSpeaking] = useState(false);
-
-  const visibleCards = DEFAULT_CARDS.filter(
-    (card) => card.categoryId === activeCategoryId
-  );
-
-  const sentenceText = sentenceStrip
-    .map((card) => getLocalizedText(card.label, language))
-    .join(" ");
-
-  function handleSpeakSentence() {
-    if (!sentenceText) return;
-    setIsSpeaking(true);
-    speakText(sentenceText, speech, language, () => setIsSpeaking(false));
-  }
-
-  function handleCardTap(card: (typeof DEFAULT_CARDS)[number]) {
-    addToSentence(card);
-    if (speech.speakOnTap) {
-      const spoken = getLocalizedText(card.phrase ?? card.label, language);
-      speakText(spoken, speech, language);
-    }
-  }
-
   return (
-    <div className="min-h-screen bg-cloud text-pine flex flex-col lg:flex-row">
-      {/* Pine Rail (holds the ~45% deep structural balance on desktop) */}
-      <aside className="bg-pine text-cloud lg:w-[340px] lg:min-h-screen p-6 flex flex-col justify-between gap-8 shrink-0">
-        <div className="space-y-6">
-          <div className="flex items-center justify-between gap-3">
-            <TapTalkLogo inverted />
-            <span
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold",
-                isOnline ? "bg-mint text-pine" : "bg-cloud text-pine"
-              )}
-            >
-              {isOnline ? <Wifi className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />}
-              {isOnline ? "ONLINE" : "OFFLINE"}
-            </span>
+    <div className="min-h-screen bg-cloud text-pine">
+      <Navbar />
+
+      <main>
+        {/* 1. Signature 45/45/10 Asymmetric Split Hero */}
+        <section className="relative w-full border-b-2 border-pine">
+          <div className="grid grid-cols-1 lg:grid-cols-12">
+            {/* Left Deep Pine Sanctuary Panel */}
+            <div className="bg-pine-grid relative flex flex-col justify-between bg-pine px-6 py-14 text-cloud sm:px-10 lg:col-span-6 lg:px-14 lg:py-20 xl:px-20">
+              <div className="max-w-xl space-y-6">
+                <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-mint/40 bg-pine-soft px-3.5 py-1.5">
+                  <span className="h-2 w-2 rounded-full bg-mint" />
+                  <span className="font-display text-[10px] font-bold uppercase tracking-[0.18em] text-mint">
+                    PS-HEALTH-04 • WHO ATA Aligned
+                  </span>
+                </div>
+
+                <h1 className="font-display text-4xl font-extrabold leading-[1.08] tracking-tight sm:text-5xl xl:text-[54px]">
+                  Every voice deserves{" "}
+                  <span className="text-mint">zero barriers.</span>
+                </h1>
+
+                <p className="text-base leading-relaxed text-cloud/85 sm:text-lg">
+                  TapTalk is an affordable, offline-first assistive
+                  communication (AAC) platform built for people with speech
+                  disabilities, caregivers, and speech clinics — turning any
+                  everyday device into a personal voice.
+                </p>
+
+                <div className="flex flex-col gap-3 pt-2 sm:flex-row sm:flex-wrap sm:items-center">
+                  <Link
+                    href="/board"
+                    className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-mint px-6 text-sm font-extrabold text-pine transition hover:bg-mint-hover sm:w-auto"
+                  >
+                    <span>Launch Communicator</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
+                  <a
+                    href="#studio"
+                    className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl border-2 border-cloud/30 bg-transparent px-5 text-sm font-bold text-cloud transition hover:border-mint hover:text-mint sm:w-auto"
+                  >
+                    <span>Explore Modules</span>
+                  </a>
+                </div>
+              </div>
+
+              {/* Acoustic Proof Bar */}
+              <div className="mt-12 grid max-w-xl grid-cols-2 gap-4 border-t border-cloud/15 pt-7 sm:grid-cols-4">
+                {[
+                  { value: "₹0", label: "Free Core" },
+                  { value: "100%", label: "Offline Ready" },
+                  { value: "3", label: "Languages" },
+                  { value: "<100ms", label: "Local Speech" },
+                ].map((stat) => (
+                  <div key={stat.label} className="min-w-0">
+                    <p className="font-display text-2xl font-extrabold text-mint">
+                      {stat.value}
+                    </p>
+                    <p className="text-xs font-semibold text-cloud/75">
+                      {stat.label}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Right Cloud White Live Interactive Playground Panel */}
+            <div className="bg-cloud-grid flex items-center justify-center bg-cloud px-4 py-12 sm:px-8 lg:col-span-6 lg:px-10 lg:py-16">
+              <HeroPlayground />
+            </div>
+          </div>
+        </section>
+
+        {/* 2. Continuous Capability Ticker */}
+        <div
+          className="overflow-hidden border-b border-pine/20 bg-pine-deep py-3.5 text-cloud"
+          aria-hidden="true"
+        >
+          <div className="animate-marquee flex w-max items-center gap-8 whitespace-nowrap">
+            {[...TICKER_ITEMS, ...TICKER_ITEMS].map((item, idx) => (
+              <span
+                key={`${item}-${idx}`}
+                className="inline-flex items-center gap-8 font-display text-[11px] font-bold uppercase tracking-[0.2em] text-cloud/90"
+              >
+                <span>{item}</span>
+                <span className="h-1.5 w-1.5 rounded-full bg-mint" />
+              </span>
+            ))}
+          </div>
+        </div>
+
+        {/* 3. Why TapTalk — The Affordability & Access Gap */}
+        <section
+          id="why"
+          className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8"
+        >
+          <div className="mb-12 max-w-2xl space-y-3">
+            <p className="font-display text-xs font-bold uppercase tracking-[0.2em] text-pine/65">
+              Why TapTalk Exists
+            </p>
+            <h2 className="font-display text-3xl font-extrabold tracking-tight text-pine sm:text-4xl">
+              Great communication tools shouldn&apos;t cost a fortune.
+            </h2>
+            <p className="text-sm leading-relaxed text-pine/75 sm:text-base">
+              Families and special-education schools across India are priced out
+              of legacy AAC software. TapTalk flips the cost curve by running
+              offline-first on hardware people already own.
+            </p>
           </div>
 
-          <div className="space-y-2">
-            <p className="font-display text-xs tracking-widest uppercase text-mint">
-              PS-HEALTH-04 • Dev Base Ready
-            </p>
-            <h1 className="font-display text-2xl font-bold leading-tight">
-              Affordable Offline-First AAC Platform
-            </h1>
-            <p className="text-sm text-cloud/80 leading-relaxed">
-              Starter kit loaded with Cloud White / Pine / Mint (45/45/10),
-              bundled Orbitron + Manrope fonts, logo slot, Dexie IndexedDB &amp;
-              PWA offline shell.
-            </p>
-          </div>
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            {/* Legacy Card (Cloud White, muted warning tone using Pine) */}
+            <div className="flex flex-col justify-between rounded-[28px] border-2 border-cloud-border bg-cloud-card p-7 sm:p-8">
+              <div className="space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-display text-xs font-bold uppercase tracking-widest text-pine/60">
+                    Legacy AAC Apps
+                  </span>
+                  <span className="rounded-full border border-cloud-border bg-cloud px-3 py-1 font-display text-xs font-bold text-pine">
+                    ₹20,000+ Upfront
+                  </span>
+                </div>
 
-          {/* Language Switcher */}
-          <div className="space-y-2">
-            <p className="font-display text-[11px] uppercase tracking-wider text-cloud/70">
-              Output Language
-            </p>
-            <div className="grid grid-cols-3 gap-2">
-              {LANGUAGES.map((lang) => (
-                <button
-                  key={lang.code}
-                  type="button"
-                  onClick={() => setLanguage(lang.code)}
-                  className={cn(
-                    "rounded-xl py-2 px-2 text-xs font-bold transition cursor-pointer",
-                    language === lang.code
-                      ? "bg-mint text-pine"
-                      : "bg-pine-soft text-cloud hover:bg-pine-deep"
-                  )}
+                {/* Visual Cost Bar */}
+                <div className="space-y-1.5">
+                  <div className="h-3 w-full overflow-hidden rounded-full bg-cloud">
+                    <div className="h-full w-full rounded-full bg-pine/30" />
+                  </div>
+                  <p className="text-xs font-semibold text-pine/65">
+                    High hardware + license barrier for families &amp; rural clinics
+                  </p>
+                </div>
+
+                <ul className="space-y-3 pt-2">
+                  {LEGACY_ISSUES.map((issue) => (
+                    <li
+                      key={issue}
+                      className="flex items-start gap-2.5 text-sm font-medium text-pine/80"
+                    >
+                      <XCircle className="mt-0.5 h-5 w-5 shrink-0 text-pine/45" />
+                      <span>{issue}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+
+            {/* TapTalk Card (Deep Pine + Mint energy) */}
+            <div className="bg-pine-grid flex flex-col justify-between rounded-[28px] bg-pine p-7 text-cloud shadow-[0_12px_0_0_#34D399] sm:p-8">
+              <div className="space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 font-display text-xs font-bold uppercase tracking-widest text-mint">
+                    <Sparkles className="h-3.5 w-3.5" />
+                    TapTalk SaaS
+                  </span>
+                  <span className="rounded-full bg-mint px-3 py-1 font-display text-xs font-extrabold text-pine">
+                    ₹0 Free Core
+                  </span>
+                </div>
+
+                {/* Visual Cost Bar */}
+                <div className="space-y-1.5">
+                  <div className="h-3 w-full overflow-hidden rounded-full bg-pine-deep">
+                    <div className="h-full w-[12%] rounded-full bg-mint" />
+                  </div>
+                  <p className="text-xs font-semibold text-mint">
+                    ~95% more affordable with offline-first cross-platform PWA
+                  </p>
+                </div>
+
+                <ul className="space-y-3 pt-2">
+                  {TAPTALK_ADVANTAGES.map((adv) => (
+                    <li
+                      key={adv}
+                      className="flex items-start gap-2.5 text-sm font-semibold text-cloud"
+                    >
+                      <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-mint" />
+                      <span>{adv}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 4. Interactive 4-Portal Bento Showcase */}
+        <BentoShowcase />
+
+        {/* 5. How It Works (Deep Pine Band) */}
+        <section
+          id="workflow"
+          className="bg-pine-grid border-y-2 border-pine-deep bg-pine py-20 text-cloud"
+        >
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div className="mb-12 flex flex-col justify-between gap-4 md:flex-row md:items-end">
+              <div className="max-w-xl space-y-3">
+                <p className="font-display text-xs font-bold uppercase tracking-[0.2em] text-mint">
+                  How It Works
+                </p>
+                <h2 className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl">
+                  From first setup to confident daily speech in three steps.
+                </h2>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-pine-soft px-3.5 py-2 text-xs font-bold text-cloud">
+                  <WifiOff className="h-3.5 w-3.5 text-mint" /> Zero Wi-Fi Needed
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-pine-soft px-3.5 py-2 text-xs font-bold text-cloud">
+                  <ShieldCheck className="h-3.5 w-3.5 text-mint" /> Local Data Privacy
+                </span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+              {WORKFLOW_STEPS.map((step) => (
+                <div
+                  key={step.num}
+                  className="flex flex-col justify-between rounded-[24px] border border-cloud/15 bg-pine-soft/80 p-6 sm:p-7"
                 >
-                  {lang.label}
-                </button>
+                  <div className="space-y-4">
+                    <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-mint font-display text-base font-extrabold text-pine">
+                      {step.num}
+                    </span>
+                    <h3 className="font-display text-xl font-bold text-cloud">
+                      {step.title}
+                    </h3>
+                    <p className="text-sm leading-relaxed text-cloud/80">
+                      {step.desc}
+                    </p>
+                  </div>
+                </div>
               ))}
             </div>
           </div>
-
-          {/* Quick Speech & Contrast Controls */}
-          <div className="rounded-2xl bg-pine-soft p-4 space-y-4">
-            <div className="flex items-center justify-between">
-              <span className="font-display text-xs uppercase tracking-wider text-mint">
-                Speech Pacing
-              </span>
-              <span className="text-xs font-bold text-cloud">
-                {speech.rate.toFixed(2)}x
-              </span>
-            </div>
-            <input
-              type="range"
-              min={0.5}
-              max={1.6}
-              step={0.05}
-              value={speech.rate}
-              aria-label="Speech rate"
-              onChange={(e) => updateSpeech({ rate: parseFloat(e.target.value) })}
-              className="w-full accent-mint cursor-pointer"
-            />
-            <button
-              type="button"
-              onClick={() =>
-                updateAccessibility({
-                  contrast:
-                    accessibility.contrast === "standard" ? "high" : "standard",
-                })
-              }
-              className="w-full flex items-center justify-center gap-2 rounded-xl bg-pine-deep py-2.5 text-xs font-semibold text-cloud hover:bg-mint hover:text-pine transition cursor-pointer"
-            >
-              <Contrast className="h-4 w-4" />
-              Contrast: {accessibility.contrast === "high" ? "High (AAA)" : "Standard"}
-            </button>
-          </div>
-        </div>
-
-        {/* Palette Swatches */}
-        <div className="space-y-2 border-t border-cloud/15 pt-4">
-          <p className="font-display text-[10px] uppercase tracking-widest text-cloud/60">
-            Palette • 45 / 45 / 10
-          </p>
-          <div className="flex gap-2">
-            <div className="flex-1 rounded-lg bg-cloud text-pine p-2 text-[10px] font-bold">
-              Cloud 45%
-            </div>
-            <div className="flex-1 rounded-lg bg-pine-soft border border-cloud/20 text-cloud p-2 text-[10px] font-bold">
-              Pine 45%
-            </div>
-            <div className="rounded-lg bg-mint text-pine p-2 text-[10px] font-bold">
-              10%
-            </div>
-          </div>
-        </div>
-      </aside>
-
-      {/* Cloud White Workspace (holds the ~45% clean surface balance) */}
-      <main className="flex-1 p-6 lg:p-10 space-y-8 overflow-y-auto">
-        {/* Live Sentence Strip Preview */}
-        <section className="rounded-3xl bg-cloud-card border-2 border-cloud-border p-4 sm:p-5 shadow-sm space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="font-display text-sm font-bold uppercase tracking-wider text-pine">
-              Live AAC Sentence Strip
-            </h2>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={removeLastFromSentence}
-                disabled={sentenceStrip.length === 0}
-                className="rounded-xl border border-cloud-border px-3 py-2 text-xs font-semibold text-pine disabled:opacity-40 hover:bg-mint-soft transition cursor-pointer"
-              >
-                Undo
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  stopSpeaking();
-                  clearSentence();
-                }}
-                disabled={sentenceStrip.length === 0}
-                className="inline-flex items-center gap-1 rounded-xl border border-cloud-border px-3 py-2 text-xs font-semibold text-pine disabled:opacity-40 hover:bg-mint-soft transition cursor-pointer"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                Clear
-              </button>
-              <button
-                type="button"
-                onClick={handleSpeakSentence}
-                disabled={sentenceStrip.length === 0}
-                className="inline-flex items-center gap-2 rounded-xl bg-mint px-4 py-2 text-xs font-extrabold text-pine hover:bg-mint-hover disabled:opacity-40 transition cursor-pointer"
-              >
-                <Volume2 className={cn("h-4 w-4", isSpeaking && "animate-pulse")} />
-                Speak
-              </button>
-            </div>
-          </div>
-
-          <div className="min-h-[68px] rounded-2xl bg-cloud border border-dashed border-cloud-border px-4 py-3 flex flex-wrap items-center gap-2">
-            {sentenceStrip.length === 0 ? (
-              <span className="text-sm text-pine/60">
-                Tap any card below to build a phrase and test live speech output...
-              </span>
-            ) : (
-              sentenceStrip.map((card, idx) => (
-                <span
-                  key={`${card.id}-${idx}`}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-pine text-cloud px-3 py-1.5 text-sm font-semibold"
-                >
-                  <span>{card.emoji}</span>
-                  <span>{getLocalizedText(card.label, language)}</span>
-                </span>
-              ))
-            )}
-          </div>
         </section>
 
-        {/* Category Tabs + Interactive Starter Cards */}
-        <section className="space-y-4">
-          <div className="flex flex-wrap gap-2">
-            {DEFAULT_CATEGORIES.map((category) => (
-              <button
-                key={category.id}
-                type="button"
-                onClick={() => setActiveCategory(category.id)}
-                className={cn(
-                  "rounded-xl px-4 py-2 text-sm font-bold transition cursor-pointer border",
-                  activeCategoryId === category.id
-                    ? "bg-pine text-cloud border-pine"
-                    : "bg-cloud-card text-pine border-cloud-border hover:border-mint"
-                )}
-              >
-                {getLocalizedText(category.label, language)}
-              </button>
-            ))}
-          </div>
+        {/* 6. SaaS Pricing */}
+        <PricingSection />
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-            {visibleCards.map((card) => (
-              <button
-                key={card.id}
-                type="button"
-                onClick={() => handleCardTap(card)}
-                className="group rounded-2xl bg-cloud-card border-2 border-cloud-border hover:border-mint hover:bg-mint-soft/40 p-5 flex flex-col items-center justify-center gap-2 text-center transition shadow-sm active:scale-[0.98] cursor-pointer"
-              >
-                <span className="text-4xl" aria-hidden="true">
-                  {card.emoji}
-                </span>
-                <span className="text-base font-bold text-pine">
-                  {getLocalizedText(card.label, language)}
-                </span>
-              </button>
-            ))}
-          </div>
-        </section>
-
-        {/* 4-Member Team Branch Map */}
-        <section className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="font-display text-sm font-bold uppercase tracking-wider text-pine">
-              Team Modules (Ready to Branch)
+        {/* 7. Final Emotional CTA */}
+        <section className="mx-auto max-w-7xl px-4 pb-20 sm:px-6 lg:px-8">
+          <div className="bg-pine-grid rounded-[32px] bg-pine px-6 py-14 text-center text-cloud shadow-[0_14px_0_0_#34D399] sm:px-12 sm:py-16">
+            <p className="font-display text-xs font-bold uppercase tracking-[0.22em] text-mint">
+              Ready To Demo Live
+            </p>
+            <h2 className="mx-auto mt-3 max-w-2xl font-display text-3xl font-extrabold tracking-tight sm:text-5xl">
+              Give every thought a voice.
             </h2>
-            <span className="text-xs font-semibold text-pine/70">
-              Font: Orbitron + Manrope
-            </span>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {TEAM_MODULES.map((mod) => {
-              const Icon = mod.icon;
-              return (
-                <div
-                  key={mod.branch}
-                  className="rounded-2xl bg-cloud-card border border-cloud-border p-5 space-y-2"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5">
-                      <span className="h-9 w-9 rounded-xl bg-mint-soft text-pine flex items-center justify-center">
-                        <Icon className="h-4.5 w-4.5" />
-                      </span>
-                      <div>
-                        <h3 className="text-sm font-bold text-pine">
-                          {mod.title}
-                        </h3>
-                        <p className="text-xs text-pine/65">{mod.owner}</p>
-                      </div>
-                    </div>
-                    <code className="rounded-lg bg-cloud px-2 py-1 text-[11px] font-semibold text-pine border border-cloud-border">
-                      {mod.branch}
-                    </code>
-                  </div>
-                  <p className="text-xs text-pine/80 leading-relaxed">
-                    {mod.desc}
-                  </p>
-                </div>
-              );
-            })}
+            <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-cloud/80 sm:text-base">
+              Open the full-screen TapTalk communicator right now — switch
+              languages, test auto-scan, adjust speech pacing, and turn off
+              Wi-Fi to see offline mode in action.
+            </p>
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+              <Link
+                href="/board"
+                className="inline-flex h-12 items-center gap-2 rounded-xl bg-mint px-7 text-sm font-extrabold text-pine transition hover:bg-mint-hover"
+              >
+                <span>Open Full Communicator</span>
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+              <a
+                href="https://github.com/Aman-2712/TapTalk"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-12 items-center gap-2 rounded-xl border-2 border-cloud/30 px-6 text-sm font-bold text-cloud transition hover:border-mint hover:text-mint"
+              >
+                <span>View GitHub Repo</span>
+                <ArrowUpRight className="h-4 w-4" />
+              </a>
+            </div>
           </div>
         </section>
       </main>
+
+      {/* Editorial Footer */}
+      <footer className="border-t border-pine/15 bg-pine-deep text-cloud">
+        <div className="mx-auto flex max-w-7xl flex-col justify-between gap-6 px-4 py-10 sm:px-6 md:flex-row md:items-center lg:px-8">
+          <div className="space-y-2">
+            <TapTalkLogo inverted />
+            <p className="text-xs text-cloud/70">
+              PS-HEALTH-04 • Affordable Assistive Communication Tool for Speech
+              Disabilities
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-5 text-xs font-semibold text-cloud/80">
+            <Link href="/board" className="transition hover:text-mint">
+              Communicator
+            </Link>
+            <a href="#studio" className="transition hover:text-mint">
+              Modules
+            </a>
+            <a href="#pricing" className="transition hover:text-mint">
+              Pricing
+            </a>
+            <a
+              href="https://www.who.int/tools/ata-toolkit"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 transition hover:text-mint"
+            >
+              <span>WHO ATA Toolkit</span>
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </a>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }

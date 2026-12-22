@@ -62,12 +62,17 @@
   --font-logo: var(--font-logo);
 }
 
-html,
+html {
+  scroll-behavior: smooth;
+  overflow-x: clip;
+}
+
 body {
   background-color: var(--cloud);
   color: var(--pine);
   font-family: var(--font-body);
   -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
 }
 
 .font-display {
@@ -78,8 +83,126 @@ body {
   font-family: var(--font-logo);
 }
 
+/* Tactile dot grid patterns unique to TapTalk's AAC tile world */
+.bg-pine-grid {
+  background-image: radial-gradient(
+    rgba(246, 249, 248, 0.12) 1px,
+    transparent 1px
+  );
+  background-size: 22px 22px;
+}
+
+.bg-cloud-grid {
+  background-image: radial-gradient(
+    rgba(20, 59, 50, 0.1) 1px,
+    transparent 1px
+  );
+  background-size: 24px 24px;
+}
+
+/* Tactile AAC tile press shadow */
+.aac-tile {
+  box-shadow: 0 4px 0 0 var(--cloud-border);
+  transition: transform 140ms ease, box-shadow 140ms ease, border-color 140ms ease, background-color 140ms ease;
+}
+
+.aac-tile:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 0 0 var(--mint);
+}
+
+.aac-tile:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 0 var(--mint);
+}
+
+/* Live speech equalizer bars */
+@keyframes eq-pulse {
+  0%, 100% {
+    transform: scaleY(0.32);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.eq-bar {
+  transform-origin: bottom;
+  animation: eq-pulse 0.72s ease-in-out infinite;
+}
+
+/* Smooth ticker marquee */
+@keyframes marquee-scroll {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-marquee {
+  animation: marquee-scroll 28s linear infinite;
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+
+/* Custom accessible range slider */
+input[type="range"].taptalk-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(246, 249, 248, 0.22);
+}
+
+input[type="range"].taptalk-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--mint);
+  border: 2px solid var(--pine);
+  cursor: pointer;
+}
+
+input[type="range"].taptalk-slider-light {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--cloud-border);
+}
+
+input[type="range"].taptalk-slider-light::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--pine);
+  border: 2px solid var(--mint);
+  cursor: pointer;
+}
+
 /* High-visibility focus ring for switch scanning & keyboard accessibility */
 :focus-visible {
   outline: 3px solid var(--mint);
   outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .eq-bar,
+  .animate-marquee {
+    animation: none !important;
+  }
+  .aac-tile {
+    transition: none !important;
+  }
 }
