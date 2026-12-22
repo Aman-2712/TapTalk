@@ -87,7 +87,7 @@ export function HeroPlayground() {
   return (
     <div
       id="try-live"
-      className="relative w-full max-w-xl rounded-[28px] border-2 border-pine bg-cloud-card p-4 shadow-[0_14px_0_0_#143B32] sm:p-5"
+      className="relative w-full max-w-xl rounded-[28px] border-2 border-pine bg-cloud-card p-4 shadow-[0_14px_0_0_#061814] sm:p-5"
     >
       {/* Top Bar */}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
@@ -175,7 +175,7 @@ export function HeroPlayground() {
               onClick={() => setStrip((prev) => prev.slice(0, -1))}
               disabled={strip.length === 0}
               aria-label="Remove last word"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-pine-soft text-cloud transition hover:bg-pine-deep disabled:opacity-40 cursor-pointer"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-cloud/15 bg-cloud/10 text-cloud transition hover:bg-cloud/20 disabled:opacity-40 cursor-pointer"
             >
               <RotateCcw className="h-4 w-4" />
             </button>
@@ -189,7 +189,7 @@ export function HeroPlayground() {
               }}
               disabled={strip.length === 0}
               aria-label="Clear sentence"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-pine-soft text-cloud transition hover:bg-pine-deep disabled:opacity-40 cursor-pointer"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-cloud/15 bg-cloud/10 text-cloud transition hover:bg-cloud/20 disabled:opacity-40 cursor-pointer"
             >
               <Trash2 className="h-4 w-4" />
             </button>

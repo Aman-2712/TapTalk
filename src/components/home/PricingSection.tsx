@@ -194,7 +194,7 @@ export function PricingSection() {
                   "mt-8 inline-flex h-12 w-full items-center justify-center rounded-xl text-sm font-extrabold transition",
                   plan.featured
                     ? "bg-mint text-pine hover:bg-mint-hover"
-                    : "bg-pine text-cloud hover:bg-pine-soft"
+                    : "bg-pine text-cloud hover:opacity-90"
                 )}
               >
                 {plan.cta}

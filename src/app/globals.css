@@ -16,17 +16,15 @@
  */
 
 :root {
-  /* TapTalk 45 / 45 / 10 Color System */
+  /* TapTalk Pure 45 / 45 / 10 Color System (Cloud White + #061814 Pine + Mint) */
   --cloud: #f6f9f8;
   --cloud-card: #ffffff;
   --cloud-border: #d7e3df;
 
-  --pine: #143b32;
-  --pine-soft: #1e5245;
-  --pine-deep: #0e2a23;
+  --pine: #061814;
 
   --mint: #34d399;
-  --mint-hover: #22c58b;
+  --mint-hover: #34d399;
   --mint-soft: #d1fae5;
 
   /* Typography */
@@ -38,12 +36,11 @@
 [data-contrast="high"] {
   --cloud: #ffffff;
   --cloud-card: #ffffff;
-  --cloud-border: #0a201b;
+  --cloud-border: #061814;
   --pine: #061814;
-  --pine-soft: #0c2b24;
-  --pine-deep: #000000;
-  --mint: #00e699;
-  --mint-soft: #b8ffdf;
+  --mint: #34d399;
+  --mint-hover: #34d399;
+  --mint-soft: #d1fae5;
 }
 
 @theme inline {
@@ -51,8 +48,6 @@
   --color-cloud-card: var(--cloud-card);
   --color-cloud-border: var(--cloud-border);
   --color-pine: var(--pine);
-  --color-pine-soft: var(--pine-soft);
-  --color-pine-deep: var(--pine-deep);
   --color-mint: var(--mint);
   --color-mint-hover: var(--mint-hover);
   --color-mint-soft: var(--mint-soft);
@@ -94,7 +89,7 @@ body {
 
 .bg-cloud-grid {
   background-image: radial-gradient(
-    rgba(20, 59, 50, 0.1) 1px,
+    rgba(6, 24, 20, 0.12) 1px,
     transparent 1px
   );
   background-size: 24px 24px;

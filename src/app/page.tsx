@@ -69,7 +69,7 @@ export default function HomePage() {
             {/* Left Deep Pine Sanctuary Panel */}
             <div className="bg-pine-grid relative flex flex-col justify-between bg-pine px-6 py-14 text-cloud sm:px-10 lg:col-span-6 lg:px-14 lg:py-20 xl:px-20">
               <div className="max-w-xl space-y-6">
-                <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-mint/40 bg-pine-soft px-3.5 py-1.5">
+                <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-mint/40 bg-cloud/10 px-3.5 py-1.5">
                   <span className="h-2 w-2 rounded-full bg-mint" />
                   <span className="font-display text-[10px] font-bold uppercase tracking-[0.18em] text-mint">
                     PS-HEALTH-04 • WHO ATA Aligned
@@ -134,7 +134,7 @@ export default function HomePage() {
 
         {/* 2. Continuous Capability Ticker */}
         <div
-          className="overflow-hidden border-b border-pine/20 bg-pine-deep py-3.5 text-cloud"
+          className="overflow-hidden border-b border-cloud/15 bg-pine py-3.5 text-cloud"
           aria-hidden="true"
         >
           <div className="animate-marquee flex w-max items-center gap-8 whitespace-nowrap">
@@ -221,7 +221,7 @@ export default function HomePage() {
 
                 {/* Visual Cost Bar */}
                 <div className="space-y-1.5">
-                  <div className="h-3 w-full overflow-hidden rounded-full bg-pine-deep">
+                  <div className="h-3 w-full overflow-hidden rounded-full bg-cloud/15">
                     <div className="h-full w-[12%] rounded-full bg-mint" />
                   </div>
                   <p className="text-xs font-semibold text-mint">
@@ -251,7 +251,7 @@ export default function HomePage() {
         {/* 5. How It Works (Deep Pine Band) */}
         <section
           id="workflow"
-          className="bg-pine-grid border-y-2 border-pine-deep bg-pine py-20 text-cloud"
+          className="bg-pine-grid border-y-2 border-cloud/15 bg-pine py-20 text-cloud"
         >
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="mb-12 flex flex-col justify-between gap-4 md:flex-row md:items-end">
@@ -264,10 +264,10 @@ export default function HomePage() {
                 </h2>
               </div>
               <div className="flex flex-wrap gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-pine-soft px-3.5 py-2 text-xs font-bold text-cloud">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-cloud/15 bg-cloud/10 px-3.5 py-2 text-xs font-bold text-cloud">
                   <WifiOff className="h-3.5 w-3.5 text-mint" /> Zero Wi-Fi Needed
                 </span>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-pine-soft px-3.5 py-2 text-xs font-bold text-cloud">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-cloud/15 bg-cloud/10 px-3.5 py-2 text-xs font-bold text-cloud">
                   <ShieldCheck className="h-3.5 w-3.5 text-mint" /> Local Data Privacy
                 </span>
               </div>
@@ -277,7 +277,7 @@ export default function HomePage() {
               {WORKFLOW_STEPS.map((step) => (
                 <div
                   key={step.num}
-                  className="flex flex-col justify-between rounded-[24px] border border-cloud/15 bg-pine-soft/80 p-6 sm:p-7"
+                  className="flex flex-col justify-between rounded-[24px] border border-cloud/15 bg-cloud/5 p-6 sm:p-7"
                 >
                   <div className="space-y-4">
                     <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-mint font-display text-base font-extrabold text-pine">
@@ -336,7 +336,7 @@ export default function HomePage() {
       </main>
 
       {/* Editorial Footer */}
-      <footer className="border-t border-pine/15 bg-pine-deep text-cloud">
+      <footer className="border-t border-cloud/15 bg-pine text-cloud">
         <div className="mx-auto flex max-w-7xl flex-col justify-between gap-6 px-4 py-10 sm:px-6 md:flex-row md:items-center lg:px-8">
           <div className="space-y-2">
             <TapTalkLogo inverted />

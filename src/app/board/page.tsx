@@ -126,7 +126,7 @@ export default function BoardPage() {
           <div className="flex items-center gap-3">
             <Link
               href="/"
-              className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-pine-soft px-3 text-xs font-bold text-cloud transition hover:bg-mint hover:text-pine"
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-cloud/15 bg-cloud/10 px-3 text-xs font-bold text-cloud transition hover:bg-mint hover:text-pine"
             >
               <ArrowLeft className="h-4 w-4" />
               <span>Home</span>
@@ -136,7 +136,7 @@ export default function BoardPage() {
 
           <div className="flex flex-wrap items-center gap-2">
             {/* Language Switcher */}
-            <div className="inline-flex rounded-xl bg-pine-soft p-1">
+            <div className="inline-flex rounded-xl border border-cloud/15 bg-cloud/10 p-1">
               {LANGUAGES.map((lang) => (
                 <button
                   key={lang.code}
@@ -165,7 +165,7 @@ export default function BoardPage() {
                 "inline-flex h-10 items-center gap-1.5 rounded-xl px-3 text-xs font-extrabold transition cursor-pointer",
                 isScanning
                   ? "bg-mint text-pine"
-                  : "bg-pine-soft text-cloud hover:bg-pine-deep"
+                  : "border border-cloud/15 bg-cloud/10 text-cloud hover:bg-cloud/20"
               )}
             >
               <ScanLine className="h-4 w-4" />
@@ -185,7 +185,7 @@ export default function BoardPage() {
                 "inline-flex h-10 w-10 items-center justify-center rounded-xl transition cursor-pointer",
                 accessibility.contrast === "high"
                   ? "bg-mint text-pine"
-                  : "bg-pine-soft text-cloud hover:bg-pine-deep"
+                  : "border border-cloud/15 bg-cloud/10 text-cloud hover:bg-cloud/20"
               )}
             >
               <Contrast className="h-4 w-4" />
@@ -194,7 +194,7 @@ export default function BoardPage() {
             <span
               className={cn(
                 "inline-flex h-10 items-center gap-1.5 rounded-xl px-3 text-xs font-bold",
-                isOnline ? "bg-pine-soft text-mint" : "bg-cloud text-pine"
+                isOnline ? "border border-cloud/15 bg-cloud/10 text-mint" : "bg-cloud text-pine"
               )}
             >
               {isOnline ? (
@@ -210,7 +210,7 @@ export default function BoardPage() {
 
       <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-6 px-4 py-6 sm:px-6">
         {/* Sentence Strip */}
-        <section className="rounded-3xl border-2 border-pine bg-cloud-card p-4 shadow-[0_8px_0_0_#143B32] sm:p-5">
+        <section className="rounded-3xl border-2 border-pine bg-cloud-card p-4 shadow-[0_8px_0_0_#061814] sm:p-5">
           <div className="mb-3 flex min-h-[60px] flex-wrap items-center gap-2 rounded-2xl bg-cloud p-3 border border-cloud-border">
             {sentenceStrip.length === 0 ? (
               <span className="text-sm font-medium text-pine/55">
@@ -316,7 +316,7 @@ export default function BoardPage() {
           <button
             type="submit"
             disabled={!typedText.trim()}
-            className="inline-flex h-12 shrink-0 items-center gap-2 rounded-2xl bg-pine px-5 text-xs font-extrabold text-cloud transition hover:bg-pine-soft disabled:opacity-40 cursor-pointer"
+            className="inline-flex h-12 shrink-0 items-center gap-2 rounded-2xl bg-pine px-5 text-xs font-extrabold text-cloud transition hover:opacity-90 disabled:opacity-40 cursor-pointer"
           >
             <MessageSquarePlus className="h-4 w-4 text-mint" />
             Speak Text

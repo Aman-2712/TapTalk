@@ -98,7 +98,7 @@ export function BentoShowcase() {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 items-center gap-5 rounded-2xl bg-pine-deep/80 p-5 sm:grid-cols-2">
+          <div className="grid grid-cols-1 items-center gap-5 rounded-2xl border border-cloud/15 bg-cloud/5 p-5 sm:grid-cols-2">
             {/* Interactive controls */}
             <div className="space-y-4 self-center">
               <div className="space-y-2">
@@ -115,7 +115,7 @@ export function BentoShowcase() {
                         "min-h-[40px] rounded-xl text-xs font-extrabold transition cursor-pointer",
                         previewGrid === sz
                           ? "bg-mint text-pine"
-                          : "bg-pine-soft text-cloud hover:bg-pine"
+                          : "border border-cloud/15 bg-cloud/10 text-cloud hover:bg-cloud/20"
                       )}
                     >
                       {sz}×{sz}
@@ -139,7 +139,7 @@ export function BentoShowcase() {
                           "min-h-[40px] rounded-xl text-xs font-extrabold capitalize transition cursor-pointer",
                           previewMode === mode
                             ? "bg-cloud text-pine"
-                            : "bg-pine-soft text-cloud hover:bg-pine"
+                            : "border border-cloud/15 bg-cloud/10 text-cloud hover:bg-cloud/20"
                         )}
                       >
                         {mode}
@@ -356,7 +356,7 @@ export function BentoShowcase() {
               ].map((kpi) => (
                 <div
                   key={kpi.label}
-                  className="rounded-2xl bg-pine-soft/90 p-3.5 border border-cloud/10"
+                  className="rounded-2xl border border-cloud/15 bg-cloud/10 p-3.5"
                 >
                   <p className="font-display text-2xl font-extrabold text-mint">
                     {kpi.value}
@@ -369,7 +369,7 @@ export function BentoShowcase() {
             </div>
 
             {/* Minimal Weekly Expression Bars */}
-            <div className="flex flex-col justify-between rounded-2xl bg-pine-deep/85 p-4 sm:col-span-7">
+            <div className="flex flex-col justify-between rounded-2xl border border-cloud/15 bg-cloud/5 p-4 sm:col-span-7">
               <div className="mb-3 flex items-center justify-between text-xs">
                 <span className="font-display text-[10px] uppercase tracking-widest text-cloud/70">
                   Daily Expressions (Sample Pilot)

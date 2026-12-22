@@ -43,7 +43,15 @@ export function TapTalkLogo({ className, inverted = false }: TapTalkLogoProps) {
         )}
       >
         Tap
-        <span className={inverted ? "text-mint" : "text-[#059669]"}>Talk</span>
+        <span
+          className={
+            inverted
+              ? "text-mint"
+              : "text-pine underline decoration-mint decoration-4 underline-offset-4"
+          }
+        >
+          Talk
+        </span>
       </span>
     </span>
   );
