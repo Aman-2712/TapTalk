@@ -1,13 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  Activity,
   ArrowLeft,
   Contrast,
+  Lock,
   MessageSquarePlus,
   RotateCcw,
   ScanLine,
+  SlidersHorizontal,
   Trash2,
   Volume2,
   VolumeX,
@@ -16,10 +19,11 @@ import {
 } from "lucide-react";
 import { TapTalkLogo } from "@/components/TapTalkLogo";
 import { DEFAULT_CARDS, DEFAULT_CATEGORIES } from "@/data/defaultVocabulary";
+import { db, ensureDatabaseSeeded } from "@/lib/db";
 import { useTapTalkStore } from "@/store/useTapTalkStore";
 import { speakText, stopSpeaking } from "@/lib/speech";
 import { cn, getLocalizedText } from "@/lib/utils";
-import type { AACCard, GridSize, LanguageCode } from "@/types/aac";
+import type { AACCard, AACCategory, GridSize, LanguageCode } from "@/types/aac";
 
 const LANGUAGES: { code: LanguageCode; label: string }[] = [
   { code: "en", label: "English" },
@@ -44,14 +48,31 @@ export default function BoardPage() {
     updateAccessibility,
   } = useTapTalkStore();
 
+  const [categories, setCategories] = useState<AACCategory[]>(DEFAULT_CATEGORIES);
+  const [cards, setCards] = useState<AACCard[]>(DEFAULT_CARDS);
   const [speaking, setSpeaking] = useState(false);
   const [typedText, setTypedText] = useState("");
   const [scanIndex, setScanIndex] = useState(0);
+  const [dwellCardId, setDwellCardId] = useState<string | null>(null);
+
+  const phraseStartRef = useRef<number | null>(null);
+  const dwellTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    (async () => {
+      await ensureDatabaseSeeded();
+      const [dbCats, dbCards] = await Promise.all([
+        db.categories.orderBy("order").toArray(),
+        db.cards.orderBy("order").toArray(),
+      ]);
+      if (dbCats.length > 0) setCategories(dbCats);
+      if (dbCards.length > 0) setCards(dbCards);
+    })();
+  }, []);
 
   const visibleCards = useMemo(
-    () =>
-      DEFAULT_CARDS.filter((card) => card.categoryId === activeCategoryId),
-    [activeCategoryId]
+    () => cards.filter((card) => card.categoryId === activeCategoryId),
+    [cards, activeCategoryId]
   );
 
   const sentenceText = useMemo(
@@ -63,9 +84,30 @@ export default function BoardPage() {
   );
 
   const isScanning = accessibility.interactionMode === "scan";
+  const isDwellMode = accessibility.interactionMode === "dwell";
+
+  const logExpression = useCallback(
+    async (text: string, cardIds: string[], taps: number) => {
+      const durationMs = phraseStartRef.current
+        ? Math.max(250, Date.now() - phraseStartRef.current)
+        : 900;
+      phraseStartRef.current = null;
+      await db.usageLogs.add({
+        timestamp: Date.now(),
+        cardIds,
+        text,
+        language,
+        tapsToExpress: Math.max(1, taps),
+        durationMs,
+        offline: !isOnline,
+      });
+    },
+    [isOnline, language]
+  );
 
   const handleCardTap = useCallback(
     (card: AACCard) => {
+      if (!phraseStartRef.current) phraseStartRef.current = Date.now();
       addToSentence(card);
       if (speech.speakOnTap) {
         const spoken = getLocalizedText(card.phrase ?? card.label, language);
@@ -97,17 +139,25 @@ export default function BoardPage() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [handleCardTap, isScanning, scanIndex, visibleCards]);
 
-  function handleSpeakSentence() {
+  async function handleSpeakSentence() {
     if (!sentenceText) return;
     setSpeaking(true);
     speakText(sentenceText, speech, language, () => setSpeaking(false));
+    await logExpression(
+      sentenceText,
+      sentenceStrip.map((c) => c.id),
+      sentenceStrip.length
+    );
   }
 
-  function handleSpeakTyped(e: React.FormEvent) {
+  async function handleSpeakTyped(e: React.FormEvent) {
     e.preventDefault();
-    if (!typedText.trim()) return;
+    const cleaned = typedText.trim();
+    if (!cleaned) return;
     setSpeaking(true);
-    speakText(typedText.trim(), speech, language, () => setSpeaking(false));
+    speakText(cleaned, speech, language, () => setSpeaking(false));
+    await logExpression(cleaned, ["typed"], 1);
+    setTypedText("");
   }
 
   const gridColsClass: Record<GridSize, string> = {
@@ -133,6 +183,31 @@ export default function BoardPage() {
             </Link>
             <TapTalkLogo inverted className="scale-90 origin-left" />
           </div>
+
+          {/* Quick Multi-Page Links */}
+          <nav
+            aria-label="Workspace pages"
+            className="hidden items-center gap-1.5 md:flex"
+          >
+            <Link
+              href="/studio"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-cloud/15 bg-cloud/10 px-3 text-xs font-bold text-cloud transition hover:bg-mint hover:text-pine"
+            >
+              <Lock className="h-3.5 w-3.5" /> Studio
+            </Link>
+            <Link
+              href="/accessibility"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-cloud/15 bg-cloud/10 px-3 text-xs font-bold text-cloud transition hover:bg-mint hover:text-pine"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" /> Accessibility
+            </Link>
+            <Link
+              href="/analytics"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-cloud/15 bg-cloud/10 px-3 text-xs font-bold text-cloud transition hover:bg-mint hover:text-pine"
+            >
+              <Activity className="h-3.5 w-3.5" /> Analytics
+            </Link>
+          </nav>
 
           <div className="flex flex-wrap items-center gap-2">
             {/* Language Switcher */}
@@ -194,7 +269,9 @@ export default function BoardPage() {
             <span
               className={cn(
                 "inline-flex h-10 items-center gap-1.5 rounded-xl px-3 text-xs font-bold",
-                isOnline ? "border border-cloud/15 bg-cloud/10 text-mint" : "bg-cloud text-pine"
+                isOnline
+                  ? "border border-cloud/15 bg-cloud/10 text-mint"
+                  : "bg-cloud text-pine"
               )}
             >
               {isOnline ? (
@@ -214,7 +291,8 @@ export default function BoardPage() {
           <div className="mb-3 flex min-h-[60px] flex-wrap items-center gap-2 rounded-2xl bg-cloud p-3 border border-cloud-border">
             {sentenceStrip.length === 0 ? (
               <span className="text-sm font-medium text-pine/55">
-                Tap symbols below to build a sentence and press Speak…
+                Tap symbols below to build a sentence and press Speak (every
+                expression logs offline to /analytics)…
               </span>
             ) : (
               sentenceStrip.map((card, idx) => (
@@ -222,7 +300,15 @@ export default function BoardPage() {
                   key={`${card.id}-${idx}`}
                   className="inline-flex items-center gap-1.5 rounded-xl bg-pine px-3.5 py-2 text-sm font-bold text-cloud"
                 >
-                  <span aria-hidden="true">{card.emoji}</span>
+                  {card.imageUrl ? (
+                    <img
+                      src={card.imageUrl}
+                      alt=""
+                      className="h-5 w-5 rounded object-cover"
+                    />
+                  ) : (
+                    <span aria-hidden="true">{card.emoji}</span>
+                  )}
                   <span>{getLocalizedText(card.label, language)}</span>
                 </span>
               ))
@@ -264,6 +350,7 @@ export default function BoardPage() {
                   stopSpeaking();
                   setSpeaking(false);
                   clearSentence();
+                  phraseStartRef.current = null;
                 }}
                 disabled={sentenceStrip.length === 0}
                 className="inline-flex h-11 items-center gap-1.5 rounded-xl border-2 border-cloud-border bg-cloud px-4 text-xs font-bold text-pine transition hover:border-pine disabled:opacity-40 cursor-pointer"
@@ -326,7 +413,7 @@ export default function BoardPage() {
         {/* Category Tabs & Grid Size Switcher */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap gap-2">
-            {DEFAULT_CATEGORIES.map((category) => (
+            {categories.map((category) => (
               <button
                 key={category.id}
                 type="button"
@@ -369,22 +456,49 @@ export default function BoardPage() {
         <div className={cn("grid gap-4", gridColsClass[accessibility.gridSize])}>
           {visibleCards.map((card, idx) => {
             const isScanTarget =
-              isScanning && idx === scanIndex % visibleCards.length;
+              isScanning && idx === scanIndex % Math.max(1, visibleCards.length);
+            const isDwellTarget = dwellCardId === card.id;
             return (
               <button
                 key={card.id}
                 type="button"
                 onClick={() => handleCardTap(card)}
+                onPointerEnter={() => {
+                  if (!isDwellMode) return;
+                  if (dwellTimerRef.current) {
+                    window.clearTimeout(dwellTimerRef.current);
+                  }
+                  setDwellCardId(card.id);
+                  dwellTimerRef.current = window.setTimeout(() => {
+                    handleCardTap(card);
+                    setDwellCardId(null);
+                  }, accessibility.dwellTimeMs);
+                }}
+                onPointerLeave={() => {
+                  if (dwellTimerRef.current) {
+                    window.clearTimeout(dwellTimerRef.current);
+                    dwellTimerRef.current = null;
+                  }
+                  setDwellCardId(null);
+                }}
                 className={cn(
                   "aac-tile flex min-h-[140px] flex-col items-center justify-center gap-3 rounded-3xl border-2 bg-cloud-card p-5 text-center cursor-pointer",
-                  isScanTarget
+                  isScanTarget || isDwellTarget
                     ? "border-mint bg-mint-soft ring-4 ring-mint"
                     : "border-cloud-border hover:border-mint hover:bg-mint-soft/40"
                 )}
               >
-                <span className="text-5xl" aria-hidden="true">
-                  {card.emoji}
-                </span>
+                {card.imageUrl ? (
+                  <img
+                    src={card.imageUrl}
+                    alt=""
+                    className="h-16 w-16 rounded-2xl object-cover"
+                  />
+                ) : (
+                  <span className="text-5xl" aria-hidden="true">
+                    {card.emoji || "💬"}
+                  </span>
+                )}
                 <span className="text-lg font-extrabold text-pine">
                   {getLocalizedText(card.label, language)}
                 </span>

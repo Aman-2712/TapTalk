@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useState } from "react";
 import {
   ArrowUpRight,
@@ -15,13 +16,14 @@ import { useTapTalkStore } from "@/store/useTapTalkStore";
 import { cn } from "@/lib/utils";
 
 const NAV_LINKS = [
-  { href: "#why", label: "Why TapTalk" },
-  { href: "#studio", label: "Modules" },
-  { href: "#workflow", label: "How It Works" },
-  { href: "#pricing", label: "Pricing" },
+  { href: "/studio", label: "Studio" },
+  { href: "/accessibility", label: "Accessibility" },
+  { href: "/analytics", label: "Analytics" },
+  { href: "/pricing", label: "Pricing" },
 ];
 
 export function Navbar() {
+  const pathname = usePathname();
   const isOnline = useTapTalkStore((state) => state.isOnline);
   const contrast = useTapTalkStore((state) => state.accessibility.contrast);
   const updateAccessibility = useTapTalkStore(
@@ -36,20 +38,28 @@ export function Navbar() {
           <TapTalkLogo />
         </Link>
 
-        {/* Desktop Nav */}
+        {/* Desktop Multi-Page Navigation */}
         <nav
           aria-label="Primary navigation"
           className="hidden items-center gap-1 lg:flex"
         >
-          {NAV_LINKS.map((link) => (
-            <a
-              key={link.href}
-              href={link.href}
-              className="rounded-xl px-3.5 py-2 text-sm font-semibold text-pine/85 transition hover:bg-mint-soft/70 hover:text-pine whitespace-nowrap"
-            >
-              {link.label}
-            </a>
-          ))}
+          {NAV_LINKS.map((link) => {
+            const active = pathname === link.href;
+            return (
+              <Link
+                key={link.href}
+                href={link.href}
+                className={cn(
+                  "rounded-xl px-3.5 py-2 text-sm font-bold transition whitespace-nowrap",
+                  active
+                    ? "bg-pine text-cloud"
+                    : "text-pine/85 hover:bg-mint-soft/70 hover:text-pine"
+                )}
+              >
+                {link.label}
+              </Link>
+            );
+          })}
         </nav>
 
         {/* Right Actions */}
@@ -127,16 +137,24 @@ export function Navbar() {
           className="border-t border-cloud-border bg-cloud-card px-4 py-3 lg:hidden"
         >
           <div className="flex flex-col gap-1">
-            {NAV_LINKS.map((link) => (
-              <a
-                key={link.href}
-                href={link.href}
-                onClick={() => setMenuOpen(false)}
-                className="rounded-xl px-4 py-3 text-sm font-bold text-pine transition hover:bg-mint-soft"
-              >
-                {link.label}
-              </a>
-            ))}
+            {NAV_LINKS.map((link) => {
+              const active = pathname === link.href;
+              return (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  onClick={() => setMenuOpen(false)}
+                  className={cn(
+                    "rounded-xl px-4 py-3 text-sm font-bold transition",
+                    active
+                      ? "bg-pine text-cloud"
+                      : "text-pine hover:bg-mint-soft"
+                  )}
+                >
+                  {link.label}
+                </Link>
+              );
+            })}
           </div>
         </nav>
       )}

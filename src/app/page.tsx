@@ -348,14 +348,20 @@ export default function HomePage() {
 
           <div className="flex flex-wrap items-center gap-5 text-xs font-semibold text-cloud/80">
             <Link href="/board" className="transition hover:text-mint">
-              Communicator
+              Board
             </Link>
-            <a href="#studio" className="transition hover:text-mint">
-              Modules
-            </a>
-            <a href="#pricing" className="transition hover:text-mint">
+            <Link href="/studio" className="transition hover:text-mint">
+              Studio
+            </Link>
+            <Link href="/accessibility" className="transition hover:text-mint">
+              Accessibility
+            </Link>
+            <Link href="/analytics" className="transition hover:text-mint">
+              Analytics
+            </Link>
+            <Link href="/pricing" className="transition hover:text-mint">
               Pricing
-            </a>
+            </Link>
             <a
               href="https://www.who.int/tools/ata-toolkit"
               target="_blank"
