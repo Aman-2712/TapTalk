@@ -3,41 +3,95 @@ export type AlertChimePattern = "soft" | "urgent" | "emergency";
 export const MAX_EMERGENCY_CONTACTS = 6;
 export const DEFAULT_REPEAT_SECONDS = 5;
 
-/**
- * Plays a distinct offline Web Audio API notification chime (zero external MP3 needed).
- */
-export function playAlertChime(pattern: AlertChimePattern = "urgent"): void {
-  if (typeof window === "undefined") return;
+let sharedAudioCtx: AudioContext | null = null;
+const activeNodes = new Set<OscillatorNode>();
+
+function getAudioContext(): AudioContext | null {
+  if (typeof window === "undefined") return null;
   const AudioCtx =
     window.AudioContext ||
     (window as unknown as { webkitAudioContext: typeof AudioContext })
       .webkitAudioContext;
-  if (!AudioCtx) return;
+  if (!AudioCtx) return null;
+  if (!sharedAudioCtx || sharedAudioCtx.state === "closed") {
+    sharedAudioCtx = new AudioCtx();
+  }
+  if (sharedAudioCtx.state === "suspended") {
+    void sharedAudioCtx.resume().catch(() => {});
+  }
+  return sharedAudioCtx;
+}
+
+/**
+ * Stops any currently ringing alarm oscillators immediately (e.g. on Shake-to-Stop).
+ */
+export function stopAlertChime(): void {
+  for (const osc of activeNodes) {
+    try {
+      osc.stop();
+    } catch {
+      // Already stopped
+    }
+  }
+  activeNodes.clear();
+}
+
+/**
+ * Plays a distinct, unmistakable offline Web Audio API alarm/notification chime
+ * using a single reused AudioContext (zero browser context exhaustion or leaks).
+ */
+export function playAlertChime(pattern: AlertChimePattern = "urgent"): void {
+  const ctx = getAudioContext();
+  if (!ctx) return;
 
   try {
-    const ctx = new AudioCtx();
-    const sequences: Record<AlertChimePattern, number[]> = {
-      soft: [523.25, 659.25], // C5 -> E5 calm ping
-      urgent: [587.33, 880.0, 1174.66], // D5 -> A5 -> D6 alert chime
-      emergency: [880.0, 659.25, 880.0, 1174.66], // high-priority dual-pulse alarm
+    stopAlertChime();
+    const patterns: Record<
+      AlertChimePattern,
+      { notes: number[]; step: number; dur: number; gain: number; wave: OscillatorType }
+    > = {
+      soft: {
+        notes: [587.33, 880.0],
+        step: 0.16,
+        dur: 0.32,
+        gain: 0.28,
+        wave: "sine",
+      },
+      urgent: {
+        notes: [783.99, 1046.5, 783.99, 1046.5],
+        step: 0.18,
+        dur: 0.28,
+        gain: 0.36,
+        wave: "triangle",
+      },
+      emergency: {
+        notes: [987.77, 659.25, 987.77, 659.25, 1174.66, 880.0],
+        step: 0.17,
+        dur: 0.26,
+        gain: 0.44,
+        wave: "sawtooth",
+      },
     };
-    const notes = sequences[pattern];
-    notes.forEach((freq, idx) => {
-      const start = ctx.currentTime + idx * 0.14;
+    const cfg = patterns[pattern];
+    cfg.notes.forEach((freq, idx) => {
+      const start = ctx.currentTime + idx * cfg.step;
       const osc = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
       const gain = ctx.createGain();
-      osc.type = pattern === "emergency" ? "triangle" : "sine";
+      osc.type = cfg.wave;
       osc.frequency.setValueAtTime(freq, start);
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(pattern === "emergency" ? 2600 : 3800, start);
       gain.gain.setValueAtTime(0.001, start);
-      gain.gain.exponentialRampToValueAtTime(
-        pattern === "emergency" ? 0.24 : 0.18,
-        start + 0.03
-      );
-      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.38);
-      osc.connect(gain);
+      gain.gain.exponentialRampToValueAtTime(cfg.gain, start + 0.025);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + cfg.dur);
+      osc.connect(filter);
+      filter.connect(gain);
       gain.connect(ctx.destination);
+      activeNodes.add(osc);
+      osc.onended = () => activeNodes.delete(osc);
       osc.start(start);
-      osc.stop(start + 0.4);
+      osc.stop(start + cfg.dur + 0.02);
     });
   } catch {
     // Ignore audio context autoplay blocks
@@ -66,7 +120,11 @@ export async function requestNotificationPermission(): Promise<NotificationPermi
   }
 }
 
-export function sendDemoBrowserNotification(title: string, body: string): boolean {
+export function sendDemoBrowserNotification(
+  title: string,
+  body: string,
+  ringNumber = 1
+): boolean {
   if (typeof window === "undefined" || !("Notification" in window)) return false;
   if (Notification.permission !== "granted") return false;
   try {
@@ -74,8 +132,8 @@ export function sendDemoBrowserNotification(title: string, body: string): boolea
       body,
       icon: "/icon-192.png",
       badge: "/icon-192.png",
-      tag: "taptalk-blink-alert",
-      requireInteraction: false,
+      tag: `taptalk-blink-alert-${ringNumber}`,
+      requireInteraction: true,
     });
     return true;
   } catch {

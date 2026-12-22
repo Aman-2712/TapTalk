@@ -270,11 +270,19 @@ export function LiveRoute() {
       dwellStartRef.current = null;
       setDwellProgress(1);
 
-      if (card.id === "need-help" || card.id === "need-pain") {
+      const isEmergency = card.id === "need-help" || card.id === "need-pain";
+      const labelEn = card.label.en.toLowerCase();
+      const isEssentialNeed =
+        isEmergency ||
+        card.isQuickNeed ||
+        ["water", "hungry", "food", "medicine", "restroom", "doctor", "tired", "milk", "tea"].some(
+          (k) => labelEn.includes(k)
+        );
+      if (isEssentialNeed) {
         setAlertTrigger({
           needLabel: getLocalizedText(card.label, current.language),
           spokenMessage: phrase,
-          chimePattern: card.id === "need-help" ? "emergency" : "urgent",
+          chimePattern: isEmergency ? "emergency" : "urgent",
           source: triggerLabel,
           triggeredAt: Date.now(),
         });

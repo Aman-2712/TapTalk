@@ -12,8 +12,10 @@ import {
 import {
   formatPhoneDisplay,
   playAlertChime,
+  requestNotificationPermission,
   requestShakePermission,
   sendDemoBrowserNotification,
+  stopAlertChime,
   subscribeShakeToStop,
   triggerHaptic,
   type AlertChimePattern,
@@ -47,9 +49,15 @@ export function AlertDispatchOverlay({
   const [ringCount, setRingCount] = useState<number>(1);
   const [calmedBy, setCalmedBy] = useState<string | null>(null);
   const [shakeEnabled, setShakeEnabled] = useState<boolean>(true);
+  const [osNotifStatus, setOsNotifStatus] = useState<string>(() =>
+    typeof window !== "undefined" && "Notification" in window
+      ? Notification.permission
+      : "unsupported"
+  );
 
   const stopAlert = useCallback(
     (how: "shake" | "respond" | "manual") => {
+      stopAlertChime();
       setCalmedBy(
         how === "shake"
           ? "Stopped by Shake — Help is on the way!"
@@ -72,11 +80,14 @@ export function AlertDispatchOverlay({
     setCalmedBy(null);
 
     playAlertChime(alert.chimePattern);
-    triggerHaptic([120, 60, 120]);
-    sendDemoBrowserNotification(
-      `TapTalk Alert: ${alert.needLabel}`,
-      `${alert.spokenMessage} — Demo sent to ${contacts.length} emergency contacts.`
+    triggerHaptic([200, 80, 200, 80, 200]);
+    const sent = sendDemoBrowserNotification(
+      `🚨 TapTalk Alert: ${alert.needLabel}`,
+      `${alert.spokenMessage} — Demo sent to ${contacts.length} emergency contacts.`,
+      1
     );
+    if (sent) setOsNotifStatus("sent");
+    return () => stopAlertChime();
   }, [alert, contacts.length, repeatSeconds]);
 
   // Repeat alarm automatically every 5s or 10s until a caregiver responds or shakes to stop
@@ -86,13 +97,17 @@ export function AlertDispatchOverlay({
     const timer = window.setInterval(() => {
       setCountdown((prev) => {
         if (prev <= 1) {
-          setRingCount((r) => r + 1);
-          playAlertChime(alert.chimePattern);
-          triggerHaptic([120, 60, 120]);
-          sendDemoBrowserNotification(
-            `Repeat Alert: ${alert.needLabel}`,
-            `No response yet — alerting ${contacts.length} emergency contacts again.`
-          );
+          setRingCount((r) => {
+            const nextRing = r + 1;
+            playAlertChime(alert.chimePattern);
+            triggerHaptic([200, 80, 200, 80, 200]);
+            sendDemoBrowserNotification(
+              `🚨 Repeat Alert #${nextRing}: ${alert.needLabel}`,
+              `No response yet — alerting ${contacts.length} emergency contacts again.`,
+              nextRing
+            );
+            return nextRing;
+          });
           return repeatSeconds;
         }
         return prev - 1;
@@ -245,20 +260,44 @@ export function AlertDispatchOverlay({
               </button>
             </div>
 
-            <div className="flex items-center justify-between text-[11px] text-cloud/55">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-cloud/65">
               <span>
-                On mobile? Physically shake the phone to stop the alarm.
+                {osNotifStatus === "sent" || osNotifStatus === "granted"
+                  ? "OS notification banner active ✓"
+                  : "Enable OS notifications for popup banners:"}
               </span>
-              <button
-                type="button"
-                onClick={async () => {
-                  const ok = await requestShakePermission();
-                  setShakeEnabled(ok);
-                }}
-                className="font-bold text-mint underline cursor-pointer"
-              >
-                {shakeEnabled ? "Shake ready" : "Enable shake"}
-              </button>
+              <div className="flex items-center gap-3">
+                {osNotifStatus !== "sent" && osNotifStatus !== "granted" && osNotifStatus !== "unsupported" && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const perm = await requestNotificationPermission();
+                      setOsNotifStatus(perm);
+                      if (perm === "granted") {
+                        sendDemoBrowserNotification(
+                          `🚨 TapTalk Alert: ${alert.needLabel}`,
+                          `${alert.spokenMessage} — Sent to ${contacts.length} emergency contacts.`,
+                          ringCount
+                        );
+                        setOsNotifStatus("sent");
+                      }
+                    }}
+                    className="font-bold text-mint underline cursor-pointer"
+                  >
+                    Enable OS Alerts
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const ok = await requestShakePermission();
+                    setShakeEnabled(ok);
+                  }}
+                  className="font-bold text-mint underline cursor-pointer"
+                >
+                  {shakeEnabled ? "Shake ready" : "Enable shake"}
+                </button>
+              </div>
             </div>
           </div>
         )}
