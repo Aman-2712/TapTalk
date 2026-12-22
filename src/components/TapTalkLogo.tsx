@@ -46,9 +46,16 @@ export function TapTalkLogo({
           )}
         >
           Tap
-          <span className="text-mint">T</span>
-          <span className="text-[#FACC15]">a</span>
-          <span className="text-mint">lk</span>
+          <span
+            className={cn(
+              "underline decoration-[3px] underline-offset-4",
+              inverted
+                ? "text-[#FACC15] decoration-cloud"
+                : "text-[#D99B08] decoration-pine"
+            )}
+          >
+            Talk
+          </span>
         </span>
         {showTagline && (
           <span
