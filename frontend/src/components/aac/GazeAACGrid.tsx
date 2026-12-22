@@ -8,6 +8,7 @@ import { createFaceTracker, closeFaceTracker, processFaceTrackingResult } from "
 import { DwellSelectionEngine } from "@/lib/dwell-selection";
 import { evaluateVisualInteraction } from "@/lib/visual-interaction-expert";
 import type { AACCard, CalibrationProfile } from "@/types";
+import { mapGazeToViewport } from "@/lib/calibration-mapping";
 
 const GRID_SIZES: Record<string, number> = {
   "2x2": 2, "3x3": 3, "4x4": 4, "5x5": 5, "6x6": 6,
@@ -78,12 +79,18 @@ export function GazeAACGrid() {
               setGaze(processed.gaze);
 
               const rect = gridRef.current.getBoundingClientRect();
-              const sourceWidth = videoRef.current.clientWidth || rect.width;
-              const sourceHeight = videoRef.current.clientHeight || rect.height;
-              const normalizedX = processed.gaze.x / sourceWidth;
-              const normalizedY = processed.gaze.y / sourceHeight;
-              const screenX = rect.left + normalizedX * rect.width;
-              const screenY = rect.top + normalizedY * rect.height;
+              const mapped = mapGazeToViewport(
+                profile as CalibrationProfile | null,
+                processed.gaze.normalizedX,
+                processed.gaze.normalizedY
+              );
+              if (!mapped) {
+                setTargetCell(null);
+                setDwellProgress(0);
+                dwellRef.current?.reset();
+              } else {
+              const screenX = mapped.x;
+              const screenY = mapped.y;
               const gridX = Math.max(rect.left, Math.min(rect.right - 1, screenX));
               const gridY = Math.max(rect.top, Math.min(rect.bottom - 1, screenY));
 
@@ -118,6 +125,7 @@ export function GazeAACGrid() {
                 } else {
                   append(card.label);
                 }
+              }
               }
             }
           }

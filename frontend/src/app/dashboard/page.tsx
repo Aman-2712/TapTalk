@@ -15,7 +15,9 @@ export default function DashboardPage() {
   useEffect(() => {
     db.calibrationProfiles.get("default").then((profile) => {
       if (!profile || profile.calibrationStatus !== "completed") {
-        router.replace("/calibration");
+        router.replace("/eye-gaze");
+      } else if (profile.affine) {
+        router.replace("/eye-gaze/live");
       }
     });
   }, [router]);
@@ -27,7 +29,11 @@ export default function DashboardPage() {
       <div className="flex flex-col gap-4 p-4">
         <div className="flex items-center justify-between">
           <h1 className="text-2xl font-bold">Communication dashboard</h1>
-          <button className="aac-card px-4" onClick={() => router.push("/calibration")}>Recalibrate</button>
+          <button className="aac-card px-4" onClick={() => {
+            sessionStorage.setItem("taptalk_calibration_started", "true");
+            sessionStorage.setItem("taptalk_calibration_return", "/eye-gaze/live");
+            router.push("/calibration");
+          }}>Recalibrate</button>
         </div>
         <SentenceStrip />
         <GazeAACGrid />

@@ -3,7 +3,7 @@
 import { FaceLandmarker, FilesetResolver } from "@mediapipe/tasks-vision";
 
 export interface FaceTrackingFrame {
-  gaze: { x: number; y: number; confidence: number };
+  gaze: { x: number; y: number; confidence: number; normalizedX: number; normalizedY: number };
   irisVisible: boolean;
   faceVisible: boolean;
   headPose: { yaw: number; pitch: number; roll: number };
@@ -89,6 +89,8 @@ export function processFaceTrackingResult(
       x: Math.max(0, Math.min(1, avg.x)) * video.clientWidth,
       y: Math.max(0, Math.min(1, avg.y)) * video.clientHeight,
       confidence: irisPoints.length >= 8 ? 0.82 : 0.55,
+      normalizedX: Math.max(0, Math.min(1, avg.x)),
+      normalizedY: Math.max(0, Math.min(1, avg.y)),
     },
     headPose: { yaw, pitch, roll },
     timestamp: performance.now(),

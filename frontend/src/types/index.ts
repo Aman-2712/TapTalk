@@ -127,6 +127,10 @@ export interface CalibrationProfile {
   samples: CalibrationSample[];
   validationScore: number | null;
   confirmSelections: boolean;
+  affine?: {
+    x: [number, number, number];
+    y: [number, number, number];
+  };
 }
 
 export interface GazeSettings {

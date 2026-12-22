@@ -124,13 +124,13 @@ export const useSignStore = create<SignStore>()((set) => ({
 // ── Eye-gaze interaction store ───────────────────────────────────────────────
 
 interface EyeStore {
-  gaze: { x: number; y: number; confidence: number } | null;
+  gaze: { x: number; y: number; confidence: number; normalizedX?: number; normalizedY?: number } | null;
   trackingStatus: "off" | "starting" | "tracking" | "lost";
   targetCell: string | null;
   dwellProgress: number;
   pendingSelection: string | null;
   settings: GazeSettings;
-  setGaze: (gaze: { x: number; y: number; confidence: number } | null) => void;
+  setGaze: (gaze: { x: number; y: number; confidence: number; normalizedX?: number; normalizedY?: number } | null) => void;
   setTrackingStatus: (status: "off" | "starting" | "tracking" | "lost") => void;
   setTargetCell: (targetCell: string | null) => void;
   setDwellProgress: (progress: number) => void;
