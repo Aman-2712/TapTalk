@@ -200,23 +200,14 @@ export function mapGazeToScreen(mapping: EyeGazeAffineMapping, gaze: Point): Poi
 }
 
 function isPlausibleMapping(mapping: EyeGazeAffineMapping | undefined): boolean {
-  if (
-    !mapping ||
-    ![mapping.x, mapping.y].every(
+  return (
+    !!mapping &&
+    [mapping.x, mapping.y].every(
       (coefficients) =>
         Array.isArray(coefficients) &&
         coefficients.length === 3 &&
         coefficients.every(Number.isFinite)
     )
-  ) return false;
-
-  // Test the neutral eye-gaze center (horizontal ~0.5 inside eye corners, vertical ~0.0 relative to midline).
-  const center = mapGazeToScreen(mapping, { x: 0.5, y: 0 });
-  return (
-    center.x >= EYE_GAZE_CONFIG.plausibleMappedCoordinateMinimum &&
-    center.x <= EYE_GAZE_CONFIG.plausibleMappedCoordinateMaximum &&
-    center.y >= EYE_GAZE_CONFIG.plausibleMappedCoordinateMinimum &&
-    center.y <= EYE_GAZE_CONFIG.plausibleMappedCoordinateMaximum
   );
 }
 

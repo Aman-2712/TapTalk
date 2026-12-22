@@ -121,7 +121,16 @@ export async function resetEmergencyContactsToDefaults(): Promise<void> {
 
 export async function saveEyeGazeProfile(profile: EyeGazeProfile): Promise<void> {
   if (!isWellFormedEyeGazeProfile(profile)) {
-    throw new Error("Only successfully verified eye-gaze profiles can be saved.");
+    const p = profile as Partial<EyeGazeProfile>;
+    const reasons: string[] = [];
+    if (!p.valid) reasons.push("valid!=true");
+    if (!p.verification?.passed) reasons.push("verification.passed!=true");
+    if (![p.mapping?.x, p.mapping?.y].every((c) => Array.isArray(c) && c.length === 3 && c.every(Number.isFinite))) {
+      reasons.push("non-finite mapping coefficients");
+    }
+    if (p.sampleMetadata?.calibrationTargetCount !== 9) reasons.push(`calibrationTargetCount=${p.sampleMetadata?.calibrationTargetCount}`);
+    if (p.sampleMetadata?.verificationTargetCount !== 4) reasons.push(`verificationTargetCount=${p.sampleMetadata?.verificationTargetCount}`);
+    throw new Error(`Profile validation failed (${reasons.join(", ") || "malformed profile"}).`);
   }
   await db.eyeGazeProfiles.put(profile);
 }
