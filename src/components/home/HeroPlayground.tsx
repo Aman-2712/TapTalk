@@ -1,18 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  RotateCcw,
-  ScanLine,
-  Trash2,
-  Volume2,
-  VolumeX,
-} from "lucide-react";
-import { DEFAULT_CARDS, DEFAULT_CATEGORIES } from "@/data/defaultVocabulary";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { RotateCcw, Volume2, VolumeX } from "lucide-react";
 import { useTapTalkStore } from "@/store/useTapTalkStore";
 import { speakText, stopSpeaking } from "@/lib/speech";
-import { cn, getLocalizedText } from "@/lib/utils";
-import type { AACCard, LanguageCode } from "@/types/aac";
+import { cn } from "@/lib/utils";
+import type { LanguageCode } from "@/types/aac";
 
 const LANG_OPTIONS: { code: LanguageCode; short: string; name: string }[] = [
   { code: "en", short: "EN", name: "English" },
@@ -20,87 +13,130 @@ const LANG_OPTIONS: { code: LanguageCode; short: string; name: string }[] = [
   { code: "hi", short: "हि", name: "Hindi" },
 ];
 
+const QUICK_PHRASES: Record<LanguageCode, string[]> = {
+  en: [
+    "Hey, can you help me?",
+    "I need some water please.",
+    "Please wait a moment.",
+    "Thank you so much.",
+  ],
+  te: [
+    "దయచేసి నాకు సహాయం చేయండి.",
+    "నాకు కొంచెం నీరు కావాలి.",
+    "ఒక్క నిమిషం ఆగండి.",
+    "ధన్యవాదాలు.",
+  ],
+  hi: [
+    "कृपया मेरी मदद करें।",
+    "मुझे थोड़ा पानी चाहिए।",
+    "कृपया एक मिनट रुकिए।",
+    "बहुत धन्यवाद।",
+  ],
+};
+
+// 7 layered silver bars matching the glowing vertical equalizer geometry
+const WAVE_BARS = [
+  { height: 22, ghostHeight: 52, delay: 0.0, activeDelay: 0.0 },
+  { height: 54, ghostHeight: 112, delay: 0.28, activeDelay: 0.1 },
+  { height: 118, ghostHeight: 186, delay: 0.52, activeDelay: 0.18 },
+  { height: 64, ghostHeight: 132, delay: 0.18, activeDelay: 0.06 },
+  { height: 82, ghostHeight: 152, delay: 0.64, activeDelay: 0.22 },
+  { height: 52, ghostHeight: 108, delay: 0.36, activeDelay: 0.14 },
+  { height: 22, ghostHeight: 48, delay: 0.12, activeDelay: 0.04 },
+];
+
 export function HeroPlayground() {
   const { language, setLanguage, speech, updateSpeech } = useTapTalkStore();
-  const [categoryId, setCategoryId] = useState("needs");
-  const [strip, setStrip] = useState<AACCard[]>([
-    DEFAULT_CARDS[1], // Water
-  ]);
+  const [text, setText] = useState(QUICK_PHRASES.en[0]);
   const [speaking, setSpeaking] = useState(false);
-  const [autoScan, setAutoScan] = useState(false);
-  const [scanIndex, setScanIndex] = useState(0);
-  const [lastTapCount, setLastTapCount] = useState(1);
+  const [activeWordIdx, setActiveWordIdx] = useState(-1);
+  const wordTimerRef = useRef<number | null>(null);
 
-  const visibleCards = useMemo(() => {
-    const inCat = DEFAULT_CARDS.filter((c) => c.categoryId === categoryId);
-    return inCat.slice(0, 6);
-  }, [categoryId]);
+  const words = useMemo(() => {
+    const cleaned = text.trim();
+    return cleaned ? cleaned.split(/\s+/) : [];
+  }, [text]);
 
-  const sentence = useMemo(
-    () => strip.map((c) => getLocalizedText(c.label, language)).join(" "),
-    [strip, language]
-  );
-
-  const handleSelectCard = useCallback(
-    (card: AACCard) => {
-      setStrip((prev) => {
-        const next = [...prev.slice(-4), card];
-        setLastTapCount(next.length);
-        return next;
-      });
-      if (speech.speakOnTap) {
-        const phrase = getLocalizedText(card.phrase ?? card.label, language);
-        setSpeaking(true);
-        speakText(phrase, speech, language, () => setSpeaking(false));
-      }
-    },
-    [language, speech]
-  );
+  function clearWordTimer() {
+    if (wordTimerRef.current) {
+      window.clearInterval(wordTimerRef.current);
+      wordTimerRef.current = null;
+    }
+  }
 
   useEffect(() => {
-    if (!autoScan || visibleCards.length === 0) return;
-    const timer = window.setInterval(() => {
-      setScanIndex((prev) => (prev + 1) % visibleCards.length);
-    }, 1100);
-    return () => window.clearInterval(timer);
-  }, [autoScan, visibleCards.length]);
-
-  useEffect(() => {
-    if (!autoScan) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.code === "Space" && document.activeElement?.tagName !== "INPUT") {
-        e.preventDefault();
-        const card = visibleCards[scanIndex % visibleCards.length];
-        if (card) handleSelectCard(card);
-      }
+    return () => {
+      clearWordTimer();
+      stopSpeaking();
     };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [autoScan, handleSelectCard, scanIndex, visibleCards]);
+  }, []);
 
-  function handleSpeakStrip() {
-    if (!sentence) return;
+  function handleLanguageChange(code: LanguageCode) {
+    setLanguage(code);
+    stopSpeaking();
+    clearWordTimer();
+    setSpeaking(false);
+    setActiveWordIdx(-1);
+    setText(QUICK_PHRASES[code][0]);
+  }
+
+  function handleSpeak(phraseOverride?: string) {
+    const target = (phraseOverride ?? text).trim();
+    if (!target) return;
+    if (phraseOverride) setText(phraseOverride);
+
+    const tokenList = target.split(/\s+/);
+    clearWordTimer();
     setSpeaking(true);
-    speakText(sentence, speech, language, () => setSpeaking(false));
+    setActiveWordIdx(0);
+
+    // Sync subtle word-by-word highlight cadence with current speech rate
+    const msPerWord = Math.max(220, Math.round(420 / speech.rate));
+    let current = 0;
+    wordTimerRef.current = window.setInterval(() => {
+      current += 1;
+      if (current < tokenList.length) {
+        setActiveWordIdx(current);
+      } else {
+        clearWordTimer();
+      }
+    }, msPerWord);
+
+    speakText(target, speech, language, () => {
+      clearWordTimer();
+      setSpeaking(false);
+      setActiveWordIdx(-1);
+    });
+  }
+
+  function handleStop() {
+    clearWordTimer();
+    stopSpeaking();
+    setSpeaking(false);
+    setActiveWordIdx(-1);
   }
 
   return (
     <div
       id="try-live"
-      className="relative w-full max-w-xl rounded-[28px] border-2 border-pine bg-cloud-card p-4 shadow-[0_14px_0_0_#061814] sm:p-5"
+      className="relative flex w-full max-w-xl flex-col items-center gap-6 px-2 py-6 sm:px-4"
     >
-      {/* Top Bar */}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <span className="inline-flex h-2.5 w-2.5 rounded-full bg-mint" />
-          <span className="font-display text-[11px] font-bold uppercase tracking-[0.14em] text-pine">
-            Live Interactive Board
+      {/* Top compact header: status + language switcher */}
+      <div className="flex w-full flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex items-center gap-2">
+          <span
+            className={cn(
+              "h-2 w-2 rounded-full transition",
+              speaking ? "bg-cloud animate-pulse" : "bg-cloud/60"
+            )}
+          />
+          <span className="font-display text-[11px] font-bold uppercase tracking-[0.2em] text-cloud/80">
+            {speaking ? "Speaking Live" : "Live Voice Synthesis"}
           </span>
         </div>
 
-        {/* Language Toggle */}
         <div
-          className="inline-flex rounded-xl border border-cloud-border bg-cloud p-1"
+          className="inline-flex rounded-xl border border-cloud/20 bg-cloud/5 p-1"
           role="group"
           aria-label="Choose speech language"
         >
@@ -108,13 +144,13 @@ export function HeroPlayground() {
             <button
               key={opt.code}
               type="button"
-              onClick={() => setLanguage(opt.code)}
+              onClick={() => handleLanguageChange(opt.code)}
               aria-label={`Switch to ${opt.name}`}
               className={cn(
                 "min-w-[40px] rounded-lg px-2.5 py-1.5 text-xs font-extrabold transition cursor-pointer",
                 language === opt.code
-                  ? "bg-pine text-cloud"
-                  : "text-pine hover:bg-mint-soft"
+                  ? "bg-cloud text-pine"
+                  : "text-cloud/75 hover:text-cloud"
               )}
             >
               {opt.short}
@@ -123,186 +159,173 @@ export function HeroPlayground() {
         </div>
       </div>
 
-      {/* Sentence Strip */}
-      <div className="mb-4 rounded-2xl border-2 border-pine bg-pine p-3.5 text-cloud">
-        <div className="mb-2.5 flex min-h-[44px] flex-wrap items-center gap-2">
-          {strip.length === 0 ? (
-            <span className="text-sm font-medium text-cloud/65">
-              Tap cards below to build a phrase…
-            </span>
-          ) : (
-            strip.map((card, i) => (
-              <span
-                key={`${card.id}-${i}`}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-cloud px-3 py-1.5 text-sm font-bold text-pine"
-              >
-                <span aria-hidden="true">{card.emoji}</span>
-                <span>{getLocalizedText(card.label, language)}</span>
-              </span>
-            ))
+      {/* Layered Moving Silver Waveform (modeled after Image 1) */}
+      <div
+        className="relative flex h-[210px] w-full items-center justify-center sm:h-[230px]"
+        aria-hidden="true"
+      >
+        {/* Subtle ambient silver radial halo */}
+        <div
+          className={cn(
+            "pointer-events-none absolute h-44 w-72 rounded-full blur-3xl transition-opacity duration-500",
+            speaking ? "opacity-45" : "opacity-25"
           )}
-        </div>
+          style={{
+            background:
+              "radial-gradient(circle, rgba(226,232,240,0.65) 0%, rgba(148,163,184,0.18) 55%, transparent 100%)",
+          }}
+        />
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-cloud/15 pt-2.5">
-          {/* Audio Equalizer */}
-          <div className="flex items-center gap-2">
+        <div className="relative flex items-center justify-center gap-3.5 sm:gap-5">
+          {WAVE_BARS.map((bar, idx) => (
             <div
-              className="flex h-5 items-end gap-[3px]"
-              aria-hidden="true"
+              key={idx}
+              className="relative flex h-[196px] w-5 items-center justify-center sm:w-6"
             >
-              {[0, 0.14, 0.28, 0.1, 0.22].map((delay, i) => (
-                <span
-                  key={i}
-                  className={cn(
-                    "w-[3px] rounded-full transition-all",
-                    speaking ? "eq-bar h-5 bg-mint" : "h-2 bg-cloud/60"
-                  )}
-                  style={speaking ? { animationDelay: `${delay}s` } : undefined}
-                />
-              ))}
+              {/* Translucent outer ghost bar */}
+              <span
+                className={cn(
+                  "silver-wave-ghost absolute w-5 rounded-full sm:w-6",
+                  speaking && "is-speaking"
+                )}
+                style={{
+                  height: `${bar.ghostHeight}px`,
+                  animationDelay: `${speaking ? bar.activeDelay : bar.delay}s`,
+                }}
+              />
+              {/* Bright silver core bar */}
+              <span
+                className={cn(
+                  "silver-wave-bar relative w-5 rounded-full sm:w-6",
+                  speaking && "is-speaking"
+                )}
+                style={{
+                  height: `${bar.height}px`,
+                  animationDelay: `${speaking ? bar.activeDelay : bar.delay}s`,
+                }}
+              />
             </div>
-            <span className="text-[11px] font-semibold text-cloud/75">
-              {speaking
-                ? "Speaking locally…"
-                : `${lastTapCount} tap${lastTapCount === 1 ? "" : "s"} • offline TTS`}
-            </span>
-          </div>
-
-          {/* Strip Controls */}
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setStrip((prev) => prev.slice(0, -1))}
-              disabled={strip.length === 0}
-              aria-label="Remove last word"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-cloud/15 bg-cloud/10 text-cloud transition hover:bg-cloud/20 disabled:opacity-40 cursor-pointer"
-            >
-              <RotateCcw className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                stopSpeaking();
-                setSpeaking(false);
-                setStrip([]);
-                setLastTapCount(0);
-              }}
-              disabled={strip.length === 0}
-              aria-label="Clear sentence"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-cloud/15 bg-cloud/10 text-cloud transition hover:bg-cloud/20 disabled:opacity-40 cursor-pointer"
-            >
-              <Trash2 className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={
-                speaking
-                  ? () => {
-                      stopSpeaking();
-                      setSpeaking(false);
-                    }
-                  : handleSpeakStrip
-              }
-              disabled={strip.length === 0 && !speaking}
-              className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-mint px-4 text-xs font-extrabold uppercase tracking-wider text-pine transition hover:bg-mint-hover disabled:opacity-40 cursor-pointer"
-            >
-              {speaking ? (
-                <>
-                  <VolumeX className="h-4 w-4" />
-                  <span>Stop</span>
-                </>
-              ) : (
-                <>
-                  <Volume2 className="h-4 w-4" />
-                  <span>Speak</span>
-                </>
-              )}
-            </button>
-          </div>
+          ))}
         </div>
       </div>
 
-      {/* Category Filter Pills */}
-      <div className="mb-3 flex flex-wrap gap-1.5">
-        {DEFAULT_CATEGORIES.slice(0, 4).map((cat) => (
+      {/* Live Word-by-Word Silver Transcript (matching Image 1 caption vibe) */}
+      <div
+        className="min-h-[44px] w-full text-center text-2xl font-medium tracking-tight sm:text-3xl"
+        aria-live="polite"
+      >
+        {words.length === 0 ? (
+          <span className="text-cloud/40">Type a phrase to speak…</span>
+        ) : (
+          words.map((word, idx) => {
+            const isPastOrCurrent = !speaking || idx <= activeWordIdx;
+            const isNext = speaking && idx === activeWordIdx + 1;
+            return (
+              <span
+                key={`${word}-${idx}`}
+                className={cn(
+                  "mr-2 inline-block transition-all duration-300",
+                  isPastOrCurrent &&
+                    "text-cloud drop-shadow-[0_0_12px_rgba(226,232,240,0.45)]",
+                  isNext && "text-cloud/55",
+                  !isPastOrCurrent && !isNext && "text-cloud/25"
+                )}
+              >
+                {word}
+              </span>
+            );
+          })
+        )}
+      </div>
+
+      {/* Interactive Live Text-to-Speech Input Bar */}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (speaking) handleStop();
+          else handleSpeak();
+        }}
+        className="flex w-full items-center gap-2 rounded-2xl border border-cloud/20 bg-cloud/5 p-1.5 backdrop-blur-sm"
+      >
+        <input
+          type="text"
+          value={text}
+          onChange={(e) => {
+            setText(e.target.value);
+            if (speaking) handleStop();
+          }}
+          placeholder="Type anything to hear TapTalk speak..."
+          aria-label="Live text to speech input"
+          className="h-11 min-w-0 flex-1 bg-transparent px-3.5 text-sm font-medium text-cloud placeholder:text-cloud/45 focus:outline-none"
+        />
+
+        {text && (
           <button
-            key={cat.id}
             type="button"
             onClick={() => {
-              setCategoryId(cat.id);
-              setScanIndex(0);
+              handleStop();
+              setText("");
             }}
+            aria-label="Clear text"
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-cloud/70 transition hover:bg-cloud/10 hover:text-cloud cursor-pointer"
+          >
+            <RotateCcw className="h-4 w-4" />
+          </button>
+        )}
+
+        <button
+          type="submit"
+          disabled={!text.trim() && !speaking}
+          className="inline-flex h-11 shrink-0 items-center gap-2 rounded-xl bg-cloud px-5 text-xs font-extrabold uppercase tracking-wider text-pine transition hover:bg-mint disabled:opacity-40 cursor-pointer"
+        >
+          {speaking ? (
+            <>
+              <VolumeX className="h-4 w-4" />
+              <span>Stop</span>
+            </>
+          ) : (
+            <>
+              <Volume2 className="h-4 w-4" />
+              <span>Speak</span>
+            </>
+          )}
+        </button>
+      </form>
+
+      {/* One-Tap Quick Phrases */}
+      <div className="flex w-full flex-wrap justify-center gap-2">
+        {QUICK_PHRASES[language].map((phrase) => (
+          <button
+            key={phrase}
+            type="button"
+            onClick={() => handleSpeak(phrase)}
             className={cn(
-              "rounded-xl px-3 py-1.5 text-xs font-bold transition cursor-pointer",
-              categoryId === cat.id
-                ? "bg-mint-soft text-pine ring-1 ring-pine/20"
-                : "bg-cloud text-pine/70 hover:text-pine"
+              "rounded-full border px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer",
+              text === phrase && speaking
+                ? "border-cloud bg-cloud text-pine"
+                : "border-cloud/20 bg-cloud/5 text-cloud/80 hover:border-cloud/50 hover:text-cloud"
             )}
           >
-            {getLocalizedText(cat.label, language)}
+            {phrase}
           </button>
         ))}
       </div>
 
-      {/* Interactive Tile Grid */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        {visibleCards.map((card, idx) => {
-          const isScanTarget =
-            autoScan && idx === scanIndex % visibleCards.length;
-          return (
-            <button
-              key={card.id}
-              type="button"
-              onClick={() => handleSelectCard(card)}
-              className={cn(
-                "aac-tile flex min-h-[96px] flex-col items-center justify-center gap-1.5 rounded-2xl border-2 bg-cloud-card px-2 py-3 text-center cursor-pointer",
-                isScanTarget
-                  ? "border-mint bg-mint-soft/70 ring-4 ring-mint/60"
-                  : "border-cloud-border hover:border-mint hover:bg-mint-soft/30"
-              )}
-            >
-              <span className="text-3xl leading-none" aria-hidden="true">
-                {card.emoji}
-              </span>
-              <span className="text-sm font-extrabold text-pine">
-                {getLocalizedText(card.label, language)}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Micro Accessibility Bar */}
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-cloud-border bg-cloud px-3.5 py-2.5">
-        <div className="flex min-w-[160px] flex-1 items-center gap-2.5">
-          <span className="font-display text-[10px] font-bold uppercase tracking-wider text-pine/75 whitespace-nowrap">
-            Pace {speech.rate.toFixed(2)}x
-          </span>
-          <input
-            type="range"
-            min={0.6}
-            max={1.5}
-            step={0.05}
-            value={speech.rate}
-            aria-label="Speech pace"
-            onChange={(e) => updateSpeech({ rate: parseFloat(e.target.value) })}
-            className="taptalk-slider-light w-full cursor-pointer"
-          />
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setAutoScan((prev) => !prev)}
-          className={cn(
-            "inline-flex min-h-[38px] items-center gap-1.5 rounded-xl px-3 text-xs font-extrabold transition cursor-pointer whitespace-nowrap",
-            autoScan
-              ? "bg-pine text-mint ring-2 ring-mint"
-              : "border border-cloud-border bg-cloud-card text-pine hover:border-pine"
-          )}
-        >
-          <ScanLine className="h-3.5 w-3.5" />
-          <span>{autoScan ? "Auto-Scan ON (Space)" : "Try Auto-Scan"}</span>
-        </button>
+      {/* Compact Silver Pace Slider */}
+      <div className="flex w-full max-w-xs items-center gap-3 pt-1">
+        <span className="font-display text-[10px] font-bold uppercase tracking-widest text-cloud/65 whitespace-nowrap">
+          Pace {speech.rate.toFixed(2)}×
+        </span>
+        <input
+          type="range"
+          min={0.6}
+          max={1.5}
+          step={0.05}
+          value={speech.rate}
+          aria-label="Speech pace"
+          onChange={(e) => updateSpeech({ rate: parseFloat(e.target.value) })}
+          className="taptalk-slider w-full cursor-pointer"
+        />
       </div>
     </div>
   );

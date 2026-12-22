@@ -63,11 +63,11 @@ export default function HomePage() {
       <Navbar />
 
       <main>
-        {/* 1. Signature 45/45/10 Asymmetric Split Hero */}
-        <section className="relative w-full border-b-2 border-pine">
-          <div className="grid grid-cols-1 lg:grid-cols-12">
-            {/* Left Deep Pine Sanctuary Panel */}
-            <div className="bg-pine-grid relative flex flex-col justify-between bg-pine px-6 py-14 text-cloud sm:px-10 lg:col-span-6 lg:px-14 lg:py-20 xl:px-20">
+        {/* 1. Unified Deep Pine (#061814) Hero with Live Silver Voice Wave */}
+        <section className="bg-pine-grid relative w-full border-b border-cloud/15 bg-pine text-cloud">
+          <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-10 px-6 py-14 sm:px-10 lg:grid-cols-12 lg:gap-8 lg:px-8 lg:py-20">
+            {/* Left Copy Column */}
+            <div className="flex flex-col justify-between lg:col-span-6">
               <div className="max-w-xl space-y-6">
                 <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-mint/40 bg-cloud/10 px-3.5 py-1.5">
                   <span className="h-2 w-2 rounded-full bg-mint" />
@@ -125,8 +125,8 @@ export default function HomePage() {
               </div>
             </div>
 
-            {/* Right Cloud White Live Interactive Playground Panel */}
-            <div className="bg-cloud-grid flex items-center justify-center bg-cloud px-4 py-12 sm:px-8 lg:col-span-6 lg:px-10 lg:py-16">
+            {/* Right Live Silver Voice Synthesis Column (no white panel!) */}
+            <div className="flex items-center justify-center lg:col-span-6">
               <HeroPlayground />
             </div>
           </div>

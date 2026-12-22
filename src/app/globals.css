@@ -126,6 +126,63 @@ body {
   animation: eq-pulse 0.72s ease-in-out infinite;
 }
 
+/* Silver layered voice-waveform animation (Hero Live TTS) */
+@keyframes silver-wave-idle {
+  0%, 100% {
+    transform: scaleY(0.45);
+    opacity: 0.78;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+@keyframes silver-wave-active {
+  0%, 100% {
+    transform: scaleY(0.32);
+    opacity: 0.85;
+  }
+  35% {
+    transform: scaleY(1.12);
+    opacity: 1;
+  }
+  65% {
+    transform: scaleY(0.62);
+    opacity: 0.92;
+  }
+}
+
+.silver-wave-bar {
+  background: linear-gradient(180deg, #ffffff 0%, #d4dde0 48%, #9aa7ac 100%);
+  box-shadow:
+    0 0 18px rgba(226, 232, 240, 0.55),
+    0 0 38px rgba(203, 213, 225, 0.28);
+  transform-origin: center;
+  animation: silver-wave-idle 2.4s ease-in-out infinite;
+}
+
+.silver-wave-bar.is-speaking {
+  animation: silver-wave-active 0.62s ease-in-out infinite;
+  box-shadow:
+    0 0 24px rgba(255, 255, 255, 0.85),
+    0 0 52px rgba(226, 232, 240, 0.45);
+}
+
+.silver-wave-ghost {
+  background: linear-gradient(
+    180deg,
+    rgba(226, 232, 240, 0.22) 0%,
+    rgba(148, 163, 184, 0.08) 100%
+  );
+  transform-origin: center;
+  animation: silver-wave-idle 3.1s ease-in-out infinite;
+}
+
+.silver-wave-ghost.is-speaking {
+  animation: silver-wave-active 0.85s ease-in-out infinite;
+}
+
 /* Smooth ticker marquee */
 @keyframes marquee-scroll {
   from {
@@ -194,6 +251,8 @@ input[type="range"].taptalk-slider-light::-webkit-slider-thumb {
     scroll-behavior: auto;
   }
   .eq-bar,
+  .silver-wave-bar,
+  .silver-wave-ghost,
   .animate-marquee {
     animation: none !important;
   }
