@@ -28,9 +28,9 @@
   --mint-soft: #d1fae5;
 
   /* Typography */
-  --font-display: "Orbitron", system-ui, sans-serif;
+  --font-display: "Nunito", system-ui, sans-serif;
   --font-body: "Manrope", system-ui, -apple-system, sans-serif;
-  --font-logo: "BINGO", "Fredoka", "Orbitron", system-ui, sans-serif;
+  --font-logo: "BINGO", "Fredoka", "Nunito", system-ui, sans-serif;
 }
 
 [data-contrast="high"] {
