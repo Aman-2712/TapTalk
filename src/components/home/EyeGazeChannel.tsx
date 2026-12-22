@@ -151,31 +151,31 @@ export function EyeGazeChannel() {
     if (!ctx) return;
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const width = 340;
+    const width = 380;
     const height = 220;
     canvas.width = width * dpr;
     canvas.height = height * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     let rafId = 0;
-    const cols = 38;
-    const rows = 24;
+    const cols = 46;
+    const rows = 28;
     const spacingX = width / cols;
     const spacingY = height / rows;
 
     const draw = () => {
       const target = GAZE_ITEMS[lockedRef.current] ?? GAZE_ITEMS[0];
-      const tx = (target.col - 1) * 0.9 - 0.15;
-      const ty = (target.row - 1) * 0.72;
+      const tx = (target.col - 1) * 0.85;
+      const ty = (target.row - 1) * 0.65;
 
-      gazeVecRef.current.x += (tx - gazeVecRef.current.x) * 0.12;
-      gazeVecRef.current.y += (ty - gazeVecRef.current.y) * 0.12;
+      gazeVecRef.current.x += (tx - gazeVecRef.current.x) * 0.14;
+      gazeVecRef.current.y += (ty - gazeVecRef.current.y) * 0.14;
 
       if (blinkPhaseRef.current === "closing") {
-        blinkProgressRef.current = Math.min(1, blinkProgressRef.current + 0.18);
+        blinkProgressRef.current = Math.min(1, blinkProgressRef.current + 0.2);
         if (blinkProgressRef.current >= 1) blinkPhaseRef.current = "opening";
       } else if (blinkPhaseRef.current === "opening") {
-        blinkProgressRef.current = Math.max(0, blinkProgressRef.current - 0.12);
+        blinkProgressRef.current = Math.max(0, blinkProgressRef.current - 0.13);
         if (blinkProgressRef.current <= 0) blinkPhaseRef.current = "idle";
       }
 
@@ -184,7 +184,7 @@ export function EyeGazeChannel() {
       const cx = width / 2;
       const cy = height / 2;
       const irisX = cx + gazeVecRef.current.x * 28;
-      const irisY = cy + gazeVecRef.current.y * 14;
+      const irisY = cy + gazeVecRef.current.y * 12;
 
       ctx.clearRect(0, 0, width, height);
 
@@ -192,60 +192,73 @@ export function EyeGazeChannel() {
         for (let c = 0; c < cols; c++) {
           const x = (c + 0.5) * spacingX;
           const y = (r + 0.5) * spacingY;
-          const nx = (x - cx) / 138;
+          const nx = (x - cx) / 148;
+          const almond =
+            Math.abs(nx) <= 1 ? Math.pow(1 - nx * nx, 1.35) * 0.92 : -1;
           const ny = (y - cy) / (68 * Math.max(0.08, openFactor));
-
-          const eyeCurve = Math.abs(nx) <= 1 ? (1 - nx * nx) * 0.95 : -1;
-          const insideEye = Math.abs(ny) < eyeCurve;
+          const insideEye = Math.abs(ny) < almond;
+          const onLidRim =
+            Math.abs(Math.abs(ny) - almond) < 0.095 && Math.abs(nx) <= 1.01;
 
           const distIris = Math.hypot(x - irisX, y - irisY);
-          const inIris = distIris < 30;
+          const inIris = distIris < 31;
+          const inIrisRing = distIris >= 24 && distIris < 31;
           const inPupil = distIris < 12;
 
-          if (!insideEye && Math.abs(nx) < 1.1 && Math.abs(y - cy) < 76) {
-            // Subtle outer dot halo
+          if (!insideEye && !onLidRim) {
             const distOuter = Math.hypot(nx * 0.85, (y - cy) / 76);
-            if (distOuter < 1.08 && (r + c) % 2 === 0) {
-              ctx.fillStyle = "rgba(52, 211, 153, 0.12)";
+            if (distOuter < 1.06 && (r + c) % 2 === 0) {
+              ctx.fillStyle = "rgba(52, 211, 153, 0.08)";
               ctx.beginPath();
-              ctx.arc(x, y, 1.25, 0, Math.PI * 2);
+              ctx.arc(x, y, 1.2, 0, Math.PI * 2);
               ctx.fill();
             }
             continue;
           }
 
-          if (!insideEye) continue;
-
-          if (blink > 0.72) {
+          if (blink > 0.7) {
             ctx.fillStyle = "#34D399";
             ctx.beginPath();
-            ctx.arc(x, y, 2.25, 0, Math.PI * 2);
+            ctx.arc(x, y, 2.1, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (onLidRim) {
+            ctx.fillStyle = "rgba(236, 239, 237, 0.92)";
+            ctx.beginPath();
+            ctx.arc(x, y, 1.9, 0, Math.PI * 2);
             ctx.fill();
           } else if (inPupil) {
             ctx.fillStyle = "#061814";
             ctx.beginPath();
-            ctx.arc(x, y, 2.55, 0, Math.PI * 2);
+            ctx.arc(x, y, 2.35, 0, Math.PI * 2);
             ctx.fill();
-          } else if (inIris) {
-            ctx.fillStyle = distIris > 21 ? "#34D399" : "#6EE7B7";
+          } else if (inIrisRing) {
+            ctx.fillStyle = "#34D399";
             ctx.beginPath();
             ctx.arc(x, y, 2.15, 0, Math.PI * 2);
             ctx.fill();
-          } else {
-            const edgeFade = Math.max(0.28, 1 - Math.abs(nx) * 0.62);
-            ctx.fillStyle = `rgba(236, 239, 237, ${(0.72 * edgeFade).toFixed(2)})`;
+          } else if (inIris) {
+            ctx.fillStyle = "rgba(52, 211, 153, 0.55)";
             ctx.beginPath();
-            ctx.arc(x, y, 1.75, 0, Math.PI * 2);
+            ctx.arc(x, y, 1.9, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            const edgeFade = Math.max(0.25, 1 - Math.abs(nx) * 0.6);
+            ctx.fillStyle = `rgba(236, 239, 237, ${(0.55 * edgeFade).toFixed(2)})`;
+            ctx.beginPath();
+            ctx.arc(x, y, 1.5, 0, Math.PI * 2);
             ctx.fill();
           }
         }
       }
 
-      // Glint highlight inside pupil when open
-      if (blink < 0.4) {
-        ctx.fillStyle = "#ECEFED";
+      if (blink < 0.35) {
+        ctx.fillStyle = "#FFFFFF";
         ctx.beginPath();
-        ctx.arc(irisX - 5, irisY - 5, 3, 0, Math.PI * 2);
+        ctx.arc(irisX - 5.5, irisY - 5, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "rgba(236, 239, 237, 0.75)";
+        ctx.beginPath();
+        ctx.arc(irisX + 4.5, irisY + 4, 1.4, 0, Math.PI * 2);
         ctx.fill();
       }
 
@@ -256,7 +269,6 @@ export function EyeGazeChannel() {
     return () => window.cancelAnimationFrame(rafId);
   }, []);
 
-  const vectorY = activeItem.row === 0 ? 18 : activeItem.row === 1 ? 50 : 82;
   const xCoord = ((activeItem.col - 1) * 0.42).toFixed(2);
   const yCoord = ((activeItem.row - 1) * 0.54).toFixed(2);
 
@@ -264,12 +276,16 @@ export function EyeGazeChannel() {
     <section
       id="eye-gaze"
       aria-labelledby="eye-gaze-heading"
-      className="relative overflow-x-clip bg-pine bg-pine-grid py-20 text-cloud sm:py-24"
+      className="relative overflow-x-clip bg-pine-1 bg-pine-grid py-20 text-cloud sm:py-24"
     >
-      {/* Subtle tonal glow tying cohesively into #061814 */}
+      {/* Subtle tonal glow blending harmoniously between #0B2821 and #061814 */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute left-1/2 top-1/2 h-[460px] w-[720px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-pine-2/50 blur-3xl"
+        className="pointer-events-none absolute left-1/2 top-1/2 h-[480px] w-[760px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-pine-2/55 blur-3xl"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-b from-transparent to-[#061814]"
       />
 
       <div className="relative mx-auto max-w-7xl px-5 sm:px-8">
@@ -324,43 +340,12 @@ export function EyeGazeChannel() {
             >
               <Eye className="h-4 w-4" />
               <span>Blink to Select</span>
-              <kbd className="rounded bg-pine/15 px-1.5 py-0.5 text-[10px]">
-                B
-              </kbd>
             </button>
           </div>
         </div>
 
-        {/* OPEN SURFACE 3-Stage Diagrammatic Flow */}
-        <div className="relative grid grid-cols-1 items-center gap-12 lg:grid-cols-12 lg:gap-4">
-          {/* Continuous subtle horizontal flow line on desktop */}
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 1000 100"
-            preserveAspectRatio="none"
-            className="pointer-events-none hidden lg:block absolute inset-x-0 top-1/2 -translate-y-1/2 h-24 w-full"
-          >
-            <line
-              x1="435"
-              y1={vectorY}
-              x2="560"
-              y2="50"
-              stroke="#ECEFED"
-              strokeOpacity="0.28"
-              strokeWidth="1.75"
-              strokeDasharray="6 6"
-            />
-            <line
-              x1="560"
-              y1="50"
-              x2="725"
-              y2="50"
-              stroke="#34D399"
-              strokeOpacity="0.85"
-              strokeWidth="2.25"
-              strokeDasharray="6 6"
-            />
-          </svg>
+        {/* OPEN SURFACE 3-Stage Diagrammatic Flow — mathematically centered axis */}
+        <div className="relative grid grid-cols-1 items-center gap-12 lg:grid-cols-12 lg:gap-0">
 
           {/* STAGE 1 (Left): Borderless Tonal 3x3 AAC Matrix on #061814 */}
           <div className="relative lg:col-span-5">
@@ -427,35 +412,51 @@ export function EyeGazeChannel() {
             </div>
           </div>
 
-          {/* STAGE 2 (Center): Open Optical Camera Sensor Node */}
-          <div className="relative flex flex-col items-center justify-center gap-4 lg:col-span-3">
-            <div className="relative flex h-28 w-28 items-center justify-center">
+          {/* STAGE 2 (Center): Centered Optical Camera Sensor with clean inline vector beams */}
+          <div className="relative flex flex-col items-center justify-center lg:col-span-3">
+            <div className="relative flex w-full items-center justify-center">
               <span
                 aria-hidden="true"
-                className={cn(
-                  "absolute inset-0 rounded-full bg-pine-2/40 transition",
-                  blinkActive ? "animate-ping bg-mint/30" : ""
-                )}
+                className="hidden h-[2px] flex-1 border-t-2 border-dashed border-cloud/30 lg:block"
               />
+
+              <div className="relative flex h-28 w-28 shrink-0 items-center justify-center">
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "absolute inset-0 rounded-full bg-pine-2/55 transition",
+                    blinkActive ? "animate-ping bg-mint/35" : ""
+                  )}
+                />
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-2.5 rounded-full border border-mint/25 bg-pine/90"
+                />
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-6 rounded-full bg-pine-2/90"
+                />
+                <span
+                  className={cn(
+                    "relative flex h-10 w-10 items-center justify-center rounded-full transition-all duration-200",
+                    blinkActive
+                      ? "bg-mint text-pine scale-110 shadow-[0_0_24px_rgba(52,211,153,0.7)]"
+                      : "bg-pine-3 text-mint"
+                  )}
+                >
+                  <span className="h-3 w-3 rounded-full bg-current" />
+                </span>
+              </div>
+
               <span
                 aria-hidden="true"
-                className="absolute inset-3 rounded-full bg-pine-1/90"
+                className="hidden h-[2px] flex-1 border-t-2 border-dashed border-mint/80 lg:block"
               />
-              <span
-                className={cn(
-                  "relative flex h-12 w-12 items-center justify-center rounded-full transition-all duration-200",
-                  blinkActive
-                    ? "bg-mint text-pine scale-110"
-                    : "bg-pine-3 text-mint"
-                )}
-              >
-                <span className="h-3.5 w-3.5 rounded-full bg-current" />
-              </span>
             </div>
 
-            <div className="text-center font-mono">
+            <div className="mt-4 text-center font-mono">
               <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-cloud/55">
-                02 // Optical Sensor
+                02 // Blink Camera Sensor
               </p>
               <p className="mt-1 text-sm font-extrabold uppercase tracking-wider text-cloud">
                 Lock:{" "}
@@ -469,9 +470,9 @@ export function EyeGazeChannel() {
             </div>
           </div>
 
-          {/* STAGE 3 (Right): Open Dot-Matrix Halftone Eye Canvas */}
+          {/* STAGE 3 (Right): Crisp High-Res Dot-Matrix Eye Canvas */}
           <div className="relative flex flex-col items-center lg:col-span-4">
-            <div className="mb-2 flex w-full max-w-[340px] items-center justify-between font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-cloud/55">
+            <div className="mb-2 flex w-full max-w-[380px] items-center justify-between font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-cloud/55">
               <span>03 // Retina Vector</span>
               <span className={blinkActive ? "text-mint font-extrabold" : "text-cloud/65"}>
                 {blinkActive ? "BLINK" : "TRACKING"}
@@ -479,7 +480,7 @@ export function EyeGazeChannel() {
             </div>
             <canvas
               ref={eyeCanvasRef}
-              className="h-[200px] w-full max-w-[340px]"
+              className="h-[220px] w-full max-w-[380px]"
               aria-label="Dot-matrix eye tracker following selected need"
             />
           </div>
@@ -503,10 +504,9 @@ export function EyeGazeChannel() {
               </>
             ) : (
               <span className="text-cloud/65">
-                Hover a need or let the simulation run, then press{" "}
-                <strong className="text-cloud">B</strong> or click{" "}
+                Hover a need or let the simulation run, then click{" "}
                 <strong className="text-mint">Blink to Select</strong> to speak
-                aloud &amp; trigger alerts.
+                aloud &amp; trigger caregiver alerts automatically.
               </span>
             )}
           </p>

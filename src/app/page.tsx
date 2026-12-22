@@ -14,16 +14,16 @@ export default function HomePage() {
       <Navbar />
 
       <main>
-        {/* 1. Unified Deep Pine (#061814) Full-Viewport Hero — fades smoothly into Smoke White */}
-        <section className="bg-pine-grid relative flex min-h-screen w-full items-center bg-pine pt-24 pb-24 text-cloud">
+        {/* 1. Unified Deep Pine (#061814) Full-Viewport Hero — fades smoothly into #0B2821 Eye-Gaze band */}
+        <section className="bg-pine-grid relative flex min-h-screen w-full items-center bg-pine pt-24 pb-28 text-cloud">
           <div className="mx-auto grid w-full max-w-7xl grid-cols-1 items-center gap-10 px-6 sm:px-10 lg:grid-cols-12 lg:gap-8 lg:px-8">
             {/* Left Copy Column */}
             <div className="flex flex-col justify-between lg:col-span-6">
               <div className="max-w-xl space-y-6">
-                <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-mint/40 bg-cloud/10 px-3.5 py-1.5">
+                <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-mint/40 bg-pine-2/60 px-3.5 py-1.5">
                   <span className="h-2 w-2 rounded-full bg-mint" />
                   <span className="font-display text-[10px] font-bold uppercase tracking-[0.18em] text-mint">
-                    PS-HEALTH-04 • WHO ATA Aligned
+                    TapTalk • Powered by Blink
                   </span>
                 </div>
 
@@ -63,10 +63,10 @@ export default function HomePage() {
             </div>
           </div>
 
-          {/* Smooth vertical fade into Smoke White (#ECEFED) — ZERO hard border line! */}
+          {/* Smooth monochromatic fade from #061814 Hero into #0B2821 Eye-Gaze Channel */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-b from-transparent via-[#061814]/45 to-[#ECEFED]"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-gradient-to-b from-transparent via-[#0b2821]/65 to-[#0b2821]"
           />
         </section>
 
@@ -162,8 +162,7 @@ export default function HomePage() {
           <div className="space-y-2">
             <TapTalkLogo inverted showTagline />
             <p className="text-xs text-cloud/70">
-              PS-HEALTH-04 • Affordable Assistive Communication Tool for Speech
-              Disabilities
+              TapTalk — Powered by Blink • PS-HEALTH-04 Assistive Communication
             </p>
           </div>
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = "taptalk-shell-v17";
+const CACHE_NAME = "taptalk-shell-v18";
 const APP_SHELL = [
   "/",
   "/board",
