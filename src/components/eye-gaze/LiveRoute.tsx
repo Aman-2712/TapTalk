@@ -4,24 +4,58 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  Activity,
+  BellRing,
+  CheckCircle2,
+  Eye,
   HeartHandshake,
+  LayoutGrid,
   MessageSquare,
+  Pause,
+  Play,
+  RefreshCw,
   Smile,
+  Sparkles,
+  Square,
+  Undo2,
   Users,
   Utensils,
+  Volume2,
   Zap,
+  Trash2,
 } from "lucide-react";
+import {
+  AlertDispatchOverlay,
+  type ActiveAlertPayload,
+} from "@/components/AlertDispatchOverlay";
 import { mapGazeToScreen } from "@/lib/eye-gaze/calibration";
 import { EYE_GAZE_CONFIG } from "@/lib/eye-gaze/config";
+import type { EyeGazeSample, TrackingEyeMode } from "@/lib/eye-gaze/tracker";
 import { useEyeGazeCamera } from "@/lib/eye-gaze/useEyeGazeCamera";
+import { DEFAULT_REPEAT_SECONDS } from "@/lib/alertEngine";
+import {
+  db,
+  ensureDatabaseSeeded,
+  getLatestValidEyeGazeProfile,
+} from "@/lib/db";
 import { OneEuroFilter } from "@/lib/oneEuroFilter";
-import { db, ensureDatabaseSeeded, getLatestValidEyeGazeProfile } from "@/lib/db";
 import { speakText } from "@/lib/speech";
 import { getLocalizedText } from "@/lib/utils";
 import { useTapTalkStore } from "@/store/useTapTalkStore";
-import type { AACCard, AACCategory, EyeGazeProfile, LanguageCode } from "@/types/aac";
+import type {
+  AACCard,
+  AACCategory,
+  EmergencyContact,
+  EyeGazeProfile,
+  LanguageCode,
+} from "@/types/aac";
 
 const LANGUAGES: LanguageCode[] = ["en", "te", "hi"];
+const REPEAT_STORAGE_KEY = "taptalk-alert-repeat";
+const DEADZONE_PX = 10;
+const BLINK_SCORE_THRESHOLD = 0.46;
+const BLINK_OPEN_RATIO_THRESHOLD = 0.065;
+const BLINK_MIN_HOLD_MS = 140;
 
 const CATEGORY_ICONS = {
   HeartHandshake,
@@ -36,8 +70,35 @@ function CategoryIcon({ name }: { name?: string }) {
     name && name in CATEGORY_ICONS
       ? CATEGORY_ICONS[name as keyof typeof CATEGORY_ICONS]
       : MessageSquare;
-  return <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />;
+  return <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />;
 }
+
+const EYE_MODES: {
+  id: TrackingEyeMode;
+  label: string;
+  shortDesc: string;
+}[] = [
+  {
+    id: "left",
+    label: "Left Eye",
+    shortDesc: "Tracks left eye only + left blink confirms",
+  },
+  {
+    id: "right",
+    label: "Right Eye",
+    shortDesc: "Tracks right eye only + right blink confirms",
+  },
+  {
+    id: "squint-single",
+    label: "Single Squint",
+    shortDesc: "Auto-uses the clearer open eye",
+  },
+  {
+    id: "head-pose",
+    label: "Head Pose",
+    shortDesc: "Dual-squint safe nose-tip steering",
+  },
+];
 
 function sentenceText(cards: AACCard[], language: LanguageCode): string {
   return cards
@@ -46,52 +107,126 @@ function sentenceText(cards: AACCard[], language: LanguageCode): string {
     .join(" ");
 }
 
+function getActiveGazeInput(
+  sample: EyeGazeSample,
+  mode: TrackingEyeMode
+): { x: number; y: number } | null {
+  if (mode === "head-pose") {
+    return null; // Handled directly via screen-relative head yaw/pitch
+  }
+  if (mode === "left") {
+    if (sample.leftX === null || sample.leftY === null) return null;
+    return { x: sample.leftX, y: sample.leftY };
+  }
+  if (mode === "right") {
+    if (sample.rightX === null || sample.rightY === null) return null;
+    return { x: sample.rightX, y: sample.rightY };
+  }
+  // single-squint: auto-pick whichever eye is more clearly open
+  if (sample.leftX !== null && sample.leftY !== null && sample.leftOpenRatio >= sample.rightOpenRatio) {
+    return { x: sample.leftX, y: sample.leftY };
+  }
+  if (sample.rightX !== null && sample.rightY !== null) {
+    return { x: sample.rightX, y: sample.rightY };
+  }
+  return { x: sample.x, y: sample.y };
+}
+
+function isSelectedEyeBlinking(
+  sample: EyeGazeSample,
+  mode: TrackingEyeMode
+): boolean {
+  const leftBlink =
+    sample.leftBlinkScore > BLINK_SCORE_THRESHOLD ||
+    (sample.leftX !== null && sample.leftOpenRatio < BLINK_OPEN_RATIO_THRESHOLD);
+  const rightBlink =
+    sample.rightBlinkScore > BLINK_SCORE_THRESHOLD ||
+    (sample.rightX !== null && sample.rightOpenRatio < BLINK_OPEN_RATIO_THRESHOLD);
+
+  if (mode === "left") return leftBlink;
+  if (mode === "right") return rightBlink;
+  if (mode === "squint-single") {
+    return sample.leftOpenRatio >= sample.rightOpenRatio ? leftBlink : rightBlink;
+  }
+  // Head pose (dual squint): intentional blink of both eyes confirms
+  return leftBlink && rightBlink;
+}
+
 export function LiveRoute() {
   const router = useRouter();
   const videoRef = useRef<HTMLVideoElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
   const camera = useEyeGazeCamera(videoRef);
+
   const [profile, setProfile] = useState<EyeGazeProfile | null>(null);
   const [profileChecked, setProfileChecked] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
   const [categories, setCategories] = useState<AACCategory[]>([]);
   const [cards, setCards] = useState<AACCard[]>([]);
-  const [page, setPage] = useState(0);
+  const [contacts, setContacts] = useState<EmergencyContact[]>([]);
+  const [repeatSeconds, setRepeatSeconds] = useState<5 | 10>(
+    DEFAULT_REPEAT_SECONDS
+  );
+  const [alertTrigger, setAlertTrigger] = useState<ActiveAlertPayload | null>(
+    null
+  );
+
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string>("__all__");
+  const [eyeMode, setEyeMode] = useState<TrackingEyeMode>("left");
+  const [confirmMode, setConfirmMode] = useState<"blink" | "dwell">("blink");
   const [focusedCardId, setFocusedCardId] = useState<string | null>(null);
   const [dwellProgress, setDwellProgress] = useState(0);
-  const [gazePosition, setGazePosition] = useState<{ x: number; y: number } | null>(null);
+  const [blinkDetected, setBlinkDetected] = useState(false);
+  const [lastConfirmed, setLastConfirmed] = useState<string | null>(null);
+  const [gazePosition, setGazePosition] = useState<{ x: number; y: number } | null>(
+    null
+  );
 
   const language = useTapTalkStore((state) => state.language);
   const speech = useTapTalkStore((state) => state.speech);
   const sentenceStrip = useTapTalkStore((state) => state.sentenceStrip);
-  const activeCategoryId = useTapTalkStore((state) => state.activeCategoryId);
   const accessibility = useTapTalkStore((state) => state.accessibility);
-  const pageSize = accessibility.gridSize ** 2;
-  const currentCategory = categories.find((category) => category.id === activeCategoryId) ?? categories[0];
-  const categoryCards = useMemo(
-    () => cards.filter((card) => card.categoryId === currentCategory?.id),
-    [cards, currentCategory?.id]
-  );
-  const visibleCards = categoryCards.slice(page * pageSize, (page + 1) * pageSize);
+
+  const visibleCards = useMemo(() => {
+    if (selectedCategoryId === "__all__") return cards;
+    return cards.filter((card) => card.categoryId === selectedCategoryId);
+  }, [cards, selectedCategoryId]);
+
   const sentence = sentenceText(sentenceStrip, language);
+
   const dwellStartRef = useRef<number | null>(null);
+  const blinkStartRef = useRef<number | null>(null);
   const lastActivatedAtRef = useRef(Number.NEGATIVE_INFINITY);
   const activationLatchRef = useRef<string | null>(null);
+  const lastLockedCardRef = useRef<string | null>(null);
+  const smoothedPosRef = useRef<{ x: number; y: number } | null>(null);
+  const headOriginRef = useRef<{ yaw: number; pitch: number } | null>(null);
   const gazeFilterXRef = useRef<OneEuroFilter | null>(null);
   const gazeFilterYRef = useRef<OneEuroFilter | null>(null);
-  if (!gazeFilterXRef.current) gazeFilterXRef.current = new OneEuroFilter(0.85, 0.015, 1.0);
-  if (!gazeFilterYRef.current) gazeFilterYRef.current = new OneEuroFilter(0.85, 0.015, 1.0);
+  if (!gazeFilterXRef.current)
+    gazeFilterXRef.current = new OneEuroFilter(0.65, 0.008, 1.0);
+  if (!gazeFilterYRef.current)
+    gazeFilterYRef.current = new OneEuroFilter(0.65, 0.008, 1.0);
 
   useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(REPEAT_STORAGE_KEY);
+      if (saved === "10") setRepeatSeconds(10);
+    } catch {
+      // Ignore storage errors
+    }
+
     let active = true;
     async function loadProfileAndBoard() {
       try {
         await ensureDatabaseSeeded();
-        const [latestProfile, savedCategories, savedCards] = await Promise.all([
-          getLatestValidEyeGazeProfile(),
-          db.categories.orderBy("order").toArray(),
-          db.cards.orderBy("order").toArray(),
-        ]);
+        const [latestProfile, savedCategories, savedCards, savedContacts] =
+          await Promise.all([
+            getLatestValidEyeGazeProfile(),
+            db.categories.orderBy("order").toArray(),
+            db.cards.orderBy("order").toArray(),
+            db.emergencyContacts.orderBy("order").toArray(),
+          ]);
         if (!active) return;
         if (!latestProfile) {
           router.replace("/eye-gaze");
@@ -100,17 +235,14 @@ export function LiveRoute() {
         setProfile(latestProfile);
         setCategories(savedCategories);
         setCards(savedCards);
-        const selectedCategory = savedCategories.find(
-          (category) => category.id === useTapTalkStore.getState().activeCategoryId
-        );
-        if (!selectedCategory && savedCategories[0]) {
-          useTapTalkStore.getState().setActiveCategory(savedCategories[0].id);
-        }
+        setContacts(savedContacts);
         setProfileChecked(true);
       } catch (error) {
         if (active) {
           setProfileError(
-            error instanceof Error ? error.message : "The saved calibration could not be loaded."
+            error instanceof Error
+              ? error.message
+              : "The saved calibration could not be loaded."
           );
           setProfileChecked(true);
         }
@@ -122,62 +254,42 @@ export function LiveRoute() {
     };
   }, [router]);
 
-  useEffect(() => {
-    if (!profile) return;
-    let active = true;
-    const interval = window.setInterval(() => {
-      void getLatestValidEyeGazeProfile()
-        .then((latest) => {
-          if (!active) return;
-          if (!latest || latest.id !== profile.id) {
-            camera.stop();
-            router.replace("/eye-gaze");
-          }
-        })
-        .catch((error: unknown) => {
-          if (!active) return;
-          camera.stop();
-          setProfileError(
-            error instanceof Error ? error.message : "Calibration storage could not be rechecked."
-          );
-        });
-    }, 5000);
-    return () => {
-        active = false;
-        window.clearInterval(interval);
-    };
-  }, [camera.stop, profile, router]);
-
-  useEffect(() => {
-    setPage(0);
-    dwellStartRef.current = null;
-    activationLatchRef.current = null;
-    setFocusedCardId(null);
-    setDwellProgress(0);
-  }, [activeCategoryId, pageSize]);
-
-  useEffect(() => {
-    dwellStartRef.current = null;
-    activationLatchRef.current = null;
-    setFocusedCardId(null);
-    setDwellProgress(0);
-  }, [page]);
-
   const activateCard = useCallback(
-    (card: AACCard, byTouch = false) => {
+    (card: AACCard, triggerLabel: string) => {
       useTapTalkStore.getState().addToSentence(card);
       const current = useTapTalkStore.getState();
       const phrase = getLocalizedText(card.phrase ?? card.label, current.language);
-      if (current.speech.speakOnTap) {
+      if (current.speech.speakOnTap || triggerLabel !== "Touch") {
         speakText(phrase, current.speech, current.language);
       }
-      if (byTouch) {
-        activationLatchRef.current = card.id;
-        lastActivatedAtRef.current = performance.now();
+      setLastConfirmed(
+        `${getLocalizedText(card.label, current.language)} (${triggerLabel})`
+      );
+      activationLatchRef.current = card.id;
+      lastActivatedAtRef.current = performance.now();
+      dwellStartRef.current = null;
+      setDwellProgress(1);
+
+      if (card.id === "need-help" || card.id === "need-pain") {
+        setAlertTrigger({
+          needLabel: getLocalizedText(card.label, current.language),
+          spokenMessage: phrase,
+          chimePattern: card.id === "need-help" ? "emergency" : "urgent",
+          source: triggerLabel,
+          triggeredAt: Date.now(),
+        });
       }
     },
     []
   );
+
+  // Recenter head-pose origin whenever switching into head-pose mode
+  useEffect(() => {
+    headOriginRef.current = null;
+    gazeFilterXRef.current?.reset();
+    gazeFilterYRef.current?.reset();
+    smoothedPosRef.current = null;
+  }, [eyeMode]);
 
   useEffect(() => {
     const sample = camera.sample;
@@ -186,27 +298,94 @@ export function LiveRoute() {
       camera.status !== "ready" ||
       camera.stale ||
       !sample ||
-      !sample.eyesOpen ||
-      sample.headMovement ||
-      sample.quality < EYE_GAZE_CONFIG.liveTrackingQuality ||
       !gridRef.current
     ) {
       dwellStartRef.current = null;
-      activationLatchRef.current = null;
-      gazeFilterXRef.current?.reset();
-      gazeFilterYRef.current?.reset();
+      blinkStartRef.current = null;
+      setBlinkDetected(false);
       setFocusedCardId(null);
       setDwellProgress(0);
       setGazePosition(null);
       return;
     }
 
-    const mapped = mapGazeToScreen(profile.mapping, sample);
-    const rawX = Math.max(0, Math.min(window.innerWidth, mapped.x * window.innerWidth));
-    const rawY = Math.max(0, Math.min(window.innerHeight, mapped.y * window.innerHeight));
-    const x = gazeFilterXRef.current!.filter(rawX, sample.timestamp);
-    const y = gazeFilterYRef.current!.filter(rawY, sample.timestamp);
+    // 1. Detect single-eye (or dual-squint) blink independently!
+    const blinkingNow = isSelectedEyeBlinking(sample, eyeMode);
+    if (blinkingNow) {
+      if (blinkStartRef.current === null) blinkStartRef.current = sample.timestamp;
+      const heldMs = sample.timestamp - blinkStartRef.current;
+      const isValidBlink = heldMs >= BLINK_MIN_HOLD_MS;
+      setBlinkDetected(isValidBlink);
+
+      // Confirm the LOCKED tile immediately on intentional blink!
+      const lockedId = lastLockedCardRef.current;
+      if (
+        confirmMode === "blink" &&
+        isValidBlink &&
+        lockedId &&
+        performance.now() - lastActivatedAtRef.current >
+          EYE_GAZE_CONFIG.dwellCooldownMs
+      ) {
+        const lockedCard = visibleCards.find((c) => c.id === lockedId);
+        if (lockedCard) {
+          const label =
+            eyeMode === "left"
+              ? "Left-Eye Blink"
+              : eyeMode === "right"
+              ? "Right-Eye Blink"
+              : eyeMode === "squint-single"
+              ? "Single-Eye Blink"
+              : "Head-Pose Blink";
+          activateCard(lockedCard, label);
+          blinkStartRef.current = null;
+        }
+      }
+      // Keep the gaze cursor frozen cleanly on the locked tile while blinking!
+      return;
+    } else {
+      blinkStartRef.current = null;
+      setBlinkDetected(false);
+    }
+
+    // 2. Compute raw screen coordinate based on active eye mode
+    let rawX: number;
+    let rawY: number;
+
+    if (eyeMode === "head-pose") {
+      if (!headOriginRef.current) {
+        headOriginRef.current = { yaw: sample.headYaw, pitch: sample.headPitch };
+      }
+      const dx = sample.headYaw - headOriginRef.current.yaw;
+      const dy = sample.headPitch - headOriginRef.current.pitch;
+      // Mirrored X so turning your head left moves the cursor left on screen!
+      const normX = 0.5 - dx * 3.8;
+      const normY = 0.5 + dy * 4.2;
+      rawX = Math.max(0, Math.min(window.innerWidth, normX * window.innerWidth));
+      rawY = Math.max(0, Math.min(window.innerHeight, normY * window.innerHeight));
+    } else {
+      if (sample.quality < 0.42 || sample.headMovement) return;
+      const input = getActiveGazeInput(sample, eyeMode);
+      if (!input) return;
+      const mapped = mapGazeToScreen(profile.mapping, input);
+      rawX = Math.max(0, Math.min(window.innerWidth, mapped.x * window.innerWidth));
+      rawY = Math.max(0, Math.min(window.innerHeight, mapped.y * window.innerHeight));
+    }
+
+    // 3. RealEye-smooth One-Euro + micro-saccade deadzone
+    const fx = gazeFilterXRef.current!.filter(rawX, sample.timestamp);
+    const fy = gazeFilterYRef.current!.filter(rawY, sample.timestamp);
+    const prev = smoothedPosRef.current;
+    let x = fx;
+    let y = fy;
+    if (prev && Math.hypot(fx - prev.x, fy - prev.y) < DEADZONE_PX) {
+      x = prev.x;
+      y = prev.y;
+    } else {
+      smoothedPosRef.current = { x: fx, y: fy };
+    }
     setGazePosition({ x, y });
+
+    // 4. Hit-test divided grid cell
     const bounds = gridRef.current.getBoundingClientRect();
     if (x < bounds.left || x >= bounds.right || y < bounds.top || y >= bounds.bottom) {
       dwellStartRef.current = null;
@@ -219,32 +398,44 @@ export function LiveRoute() {
     const element = document.elementFromPoint(x, y);
     const button = element?.closest<HTMLButtonElement>("[data-gaze-card-id]");
     const cardId = button?.dataset.gazeCardId;
-    const card = cardId ? visibleCards.find((candidate) => candidate.id === cardId) : undefined;
+    const card = cardId
+      ? visibleCards.find((candidate) => candidate.id === cardId)
+      : undefined;
+
     if (!card) {
       dwellStartRef.current = null;
-      activationLatchRef.current = null;
       setFocusedCardId(null);
       setDwellProgress(0);
       return;
     }
 
+    lastLockedCardRef.current = card.id;
+    setFocusedCardId(card.id);
+
+    if (confirmMode === "blink") {
+      // In blink-confirm mode, simply lock smoothly onto the tile and wait for the blink!
+      setDwellProgress(1);
+      return;
+    }
+
+    // Optional Dwell Auto-Select mode
     if (activationLatchRef.current === card.id) {
-      setFocusedCardId(card.id);
       setDwellProgress(1);
       return;
     }
     if (activationLatchRef.current && activationLatchRef.current !== card.id) {
       activationLatchRef.current = null;
     }
-    if (performance.now() - lastActivatedAtRef.current < EYE_GAZE_CONFIG.dwellCooldownMs) {
+    if (
+      performance.now() - lastActivatedAtRef.current <
+      EYE_GAZE_CONFIG.dwellCooldownMs
+    ) {
       dwellStartRef.current = null;
-      setFocusedCardId(card.id);
       setDwellProgress(0);
       return;
     }
     if (focusedCardId !== card.id || dwellStartRef.current === null) {
       dwellStartRef.current = performance.now();
-      setFocusedCardId(card.id);
       setDwellProgress(0);
       return;
     }
@@ -255,11 +446,7 @@ export function LiveRoute() {
     );
     setDwellProgress(progress);
     if (progress >= 1) {
-      activationLatchRef.current = card.id;
-      lastActivatedAtRef.current = performance.now();
-      dwellStartRef.current = null;
-      setDwellProgress(1);
-      activateCard(card);
+      activateCard(card, "Gaze Dwell");
     }
   }, [
     accessibility.dwellTimeMs,
@@ -267,6 +454,8 @@ export function LiveRoute() {
     camera.sample,
     camera.stale,
     camera.status,
+    confirmMode,
+    eyeMode,
     focusedCardId,
     profile,
     visibleCards,
@@ -278,24 +467,6 @@ export function LiveRoute() {
     speakText(text, current.speech, current.language);
   }
 
-  function handleGridKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
-    if (!["ArrowRight", "ArrowLeft", "ArrowDown", "ArrowUp"].includes(event.key)) return;
-    const buttons = Array.from(
-      event.currentTarget.querySelectorAll<HTMLButtonElement>("[data-gaze-card-id]")
-    );
-    if (buttons.length === 0) return;
-    event.preventDefault();
-    const activeIndex = buttons.indexOf(document.activeElement as HTMLButtonElement);
-    const delta = event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : -1;
-    const next = (activeIndex + delta + buttons.length) % buttons.length;
-    buttons[next].focus();
-  }
-
-  function chooseCategory(categoryId: string) {
-    useTapTalkStore.getState().setActiveCategory(categoryId);
-    setPage(0);
-  }
-
   function beginRecalibration() {
     camera.stop();
     sessionStorage.setItem("taptalk_eye_gaze_setup_started", "true");
@@ -305,8 +476,11 @@ export function LiveRoute() {
 
   if (!profileChecked) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-cloud p-6 text-pine" aria-live="polite">
-        Checking saved eye-gaze calibration…
+      <main
+        className="flex min-h-screen items-center justify-center bg-cloud p-6 text-pine font-semibold"
+        aria-live="polite"
+      >
+        Loading TapTalk Live Eye-Gaze Studio…
       </main>
     );
   }
@@ -314,12 +488,26 @@ export function LiveRoute() {
   if (profileError || !profile) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-cloud p-6 text-pine">
-        <div className="max-w-xl rounded-2xl border border-cloud-border bg-white p-8">
-          <h1 className="font-display text-2xl font-extrabold">Eye-gaze profile unavailable</h1>
-          <p className="mt-3" role="alert">{profileError ?? "No verified profile is available."}</p>
-          <div className="mt-5 flex flex-wrap gap-3">
-            <Link href="/eye-gaze" className="inline-flex min-h-12 items-center rounded-xl bg-pine px-5 font-bold text-cloud">Return to Eye-Gaze</Link>
-            <Link href="/board" className="inline-flex min-h-12 items-center rounded-xl border-2 border-pine/30 px-5 font-bold">Use the Board</Link>
+        <div className="max-w-xl rounded-3xl border border-cloud-border bg-white p-8 shadow-sm">
+          <h1 className="font-display text-2xl font-extrabold">
+            Eye-gaze profile unavailable
+          </h1>
+          <p className="mt-3 text-sm text-pine/75" role="alert">
+            {profileError ?? "No verified profile is available yet."}
+          </p>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <Link
+              href="/eye-gaze/calibrate"
+              className="inline-flex min-h-11 items-center rounded-xl bg-pine px-5 text-sm font-extrabold text-cloud"
+            >
+              Run Calibration
+            </Link>
+            <Link
+              href="/board"
+              className="inline-flex min-h-11 items-center rounded-xl border border-cloud-border px-5 text-sm font-bold text-pine"
+            >
+              Use Touch Board
+            </Link>
           </div>
         </div>
       </main>
@@ -327,58 +515,138 @@ export function LiveRoute() {
   }
 
   const trackingOn = camera.status === "ready";
-  const gazeMapped = camera.sample ? mapGazeToScreen(profile.mapping, camera.sample) : null;
-  const canShowGaze =
-    trackingOn &&
-    !camera.stale &&
-    !!camera.sample &&
-    camera.sample.eyesOpen &&
-    !camera.sample.headMovement &&
-    camera.sample.quality >= EYE_GAZE_CONFIG.liveTrackingQuality;
+  const qualityPct =
+    camera.sample && !camera.stale
+      ? Math.round(camera.sample.quality * 100)
+      : 0;
+  const lockedCard = visibleCards.find((c) => c.id === focusedCardId);
 
   return (
     <main
       data-contrast={accessibility.contrast}
-      className={`min-h-screen bg-cloud p-4 text-pine sm:p-6 ${accessibility.contrast === "high" ? "contrast-150" : ""}`}
-      style={{ fontSize: `${accessibility.fontScale}rem` }}
+      className="min-h-screen bg-cloud text-pine"
     >
-      <div className="mx-auto max-w-7xl">
-        <header className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <Link href="/eye-gaze" className="text-sm font-bold text-pine-3 hover:underline">TapTalk / Eye-Gaze</Link>
-            <h1 className="mt-1 font-display text-2xl font-extrabold sm:text-3xl">Live eye-gaze communicator</h1>
+      {/* Top Studio Header */}
+      <header className="sticky top-0 z-40 border-b border-cloud-border bg-cloud/95 backdrop-blur-md">
+        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+          <div className="flex items-center gap-3">
+            <Link
+              href="/dashboard"
+              className="rounded-xl bg-pine px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-widest text-mint transition hover:bg-pine-2"
+            >
+              ← Dashboard
+            </Link>
+            <div>
+              <h1 className="font-display text-lg font-extrabold leading-tight sm:text-xl">
+                Live Eye-Gaze Studio
+              </h1>
+              <p className="text-[11px] font-medium text-pine/65">
+                TapTalk — Powered By Blink • Look to lock, blink to confirm
+              </p>
+            </div>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={beginRecalibration} className="min-h-11 rounded-lg border-2 border-pine/30 bg-white px-4 text-sm font-bold">Recalibrate</button>
-            <button type="button" onClick={() => { camera.stop(); router.replace("/eye-gaze"); }} className="min-h-11 rounded-lg border-2 border-pine/30 bg-white px-4 text-sm font-bold">Return to Eye-Gaze</button>
-          </div>
-        </header>
 
-        <section className="mt-5 grid gap-4 rounded-2xl border border-cloud-border bg-white p-4 sm:grid-cols-[180px_1fr] sm:p-5" aria-label="Camera and tracking status">
-          <div className="relative min-h-28 overflow-hidden rounded-xl bg-pine">
-            <video ref={videoRef} muted autoPlay playsInline aria-label="Live mirrored eye-tracking camera preview" className={`h-32 w-full object-cover ${trackingOn || camera.status === "paused" ? "scale-x-[-1]" : "hidden"}`} />
-            {(!trackingOn && camera.status !== "paused") && <div className="flex h-32 items-center justify-center text-sm font-bold text-cloud/80">Camera is off</div>}
-            {(trackingOn || camera.status === "paused") && <span className="absolute left-2 top-2 rounded-full bg-pine/90 px-2 py-1 text-[10px] font-extrabold text-mint">LOCAL</span>}
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Language"
+              className="h-9 rounded-xl border border-cloud-border bg-white px-3 text-xs font-extrabold text-pine"
+              value={language}
+              onChange={(event) =>
+                useTapTalkStore
+                  .getState()
+                  .setLanguage(event.target.value as LanguageCode)
+              }
+            >
+              {LANGUAGES.map((code) => (
+                <option key={code} value={code}>
+                  {code.toUpperCase()}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={beginRecalibration}
+              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-cloud-border bg-white px-3 text-xs font-bold text-pine hover:border-pine"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              <span>Recalibrate</span>
+            </button>
+            <Link
+              href="/alerts"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-pine px-3 text-xs font-extrabold text-mint hover:bg-pine-2"
+            >
+              <BellRing className="h-3.5 w-3.5" />
+              <span>Alerts ({contacts.length})</span>
+            </Link>
           </div>
-          <div className="flex flex-col justify-center">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <p className="text-xs font-extrabold uppercase tracking-widest text-pine/60">Camera status</p>
-                <p className="mt-1 font-bold" role="status" aria-live="polite">{camera.status === "ready" ? camera.trackingMessage : camera.status === "paused" ? "Tracking paused" : camera.error ?? "Tracking is off"}</p>
-                <p className="mt-1 text-sm text-pine/70">
-                  {camera.sample && !camera.stale ? `Tracking quality ${Math.round(camera.sample.quality * 100)}%` : "No fresh gaze sample"}
-                  {videoRef.current?.videoWidth ? ` · ${videoRef.current.videoWidth} × ${videoRef.current.videoHeight}` : ""}
-                </p>
+        </div>
+      </header>
+
+      {/* Split-Screen Workspace: Camera LEFT + Emotions/Needs Grid RIGHT */}
+      <div className="mx-auto grid max-w-[1440px] gap-6 px-4 py-5 sm:px-6 lg:grid-cols-[360px_minmax(0,1fr)] xl:grid-cols-[390px_minmax(0,1fr)]">
+        {/* LEFT SIDE: Camera Feed, Eye Mode, Telemetry & Sentence */}
+        <aside className="flex flex-col gap-4 lg:sticky lg:top-[76px] lg:self-start">
+          {/* Camera Panel */}
+          <section className="overflow-hidden rounded-3xl bg-pine text-cloud shadow-lg">
+            <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#030d0a]">
+              <video
+                ref={videoRef}
+                muted
+                autoPlay
+                playsInline
+                aria-label="Live mirrored eye-tracking camera preview"
+                className={`h-full w-full object-cover ${
+                  trackingOn || camera.status === "paused"
+                    ? "scale-x-[-1]"
+                    : "hidden"
+                }`}
+              />
+              {!trackingOn && camera.status !== "paused" && (
+                <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center text-cloud/70">
+                  <Eye className="h-9 w-9 text-mint/70" />
+                  <p className="text-sm font-bold">Camera Ready</p>
+                  <p className="text-xs text-cloud/55">
+                    Start eye tracking to lock onto needs &amp; emotions on the right.
+                  </p>
+                </div>
+              )}
+
+              {/* Live Overlay Badges */}
+              <div className="absolute left-3 top-3 flex items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-pine/90 px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-mint backdrop-blur">
+                  <span
+                    className={`h-2 w-2 rounded-full ${
+                      trackingOn ? "animate-pulse bg-mint" : "bg-cloud/40"
+                    }`}
+                  />
+                  {trackingOn ? "LIVE" : "LOCAL"}
+                </span>
+                {blinkDetected && (
+                  <span className="rounded-full bg-mint px-2.5 py-1 font-mono text-[10px] font-extrabold uppercase text-pine">
+                    BLINK CONFIRMED
+                  </span>
+                )}
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                {camera.devices.length > 1 || (camera.status === "error" && camera.devices.length > 0) ? (
-                  <label className="text-sm font-bold">
-                    Camera
-                    <select className="ml-2 min-h-11 rounded-lg border-2 border-cloud-border bg-white px-2" value={camera.deviceId ?? ""} disabled={camera.status === "requesting" || camera.status === "initializing"} onChange={(event) => camera.selectDevice(event.target.value)}>
-                      {camera.devices.map((device) => <option key={device.deviceId} value={device.deviceId}>{device.label}</option>)}
-                    </select>
-                  </label>
-                ) : null}
+
+              {trackingOn && (
+                <div className="absolute inset-x-3 bottom-3 rounded-xl bg-pine/85 px-3 py-2 backdrop-blur">
+                  <div className="flex items-center justify-between font-mono text-[10px] font-bold uppercase text-cloud/85">
+                    <span>Quality</span>
+                    <span className="text-mint">{qualityPct}%</span>
+                  </div>
+                  <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-cloud/15">
+                    <div
+                      className="h-full rounded-full bg-mint transition-all duration-150"
+                      style={{ width: `${qualityPct}%` }}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-4 p-4">
+              {/* Camera Controls */}
+              <div className="flex flex-wrap gap-2">
                 {!trackingOn && camera.status !== "paused" && (
                   <button
                     type="button"
@@ -386,160 +654,370 @@ export function LiveRoute() {
                       void camera.start(
                         camera.devices.length === 0
                           ? profile.cameraDeviceId
-                          : camera.devices.some((device) => device.deviceId === profile.cameraDeviceId)
-                            ? profile.cameraDeviceId
-                            : null
+                          : camera.devices.some(
+                              (d) => d.deviceId === profile.cameraDeviceId
+                            )
+                          ? profile.cameraDeviceId
+                          : null
                       )
                     }
-                    className="min-h-12 rounded-xl bg-pine px-5 font-extrabold text-cloud"
+                    className="inline-flex h-10 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-mint px-4 text-xs font-extrabold text-pine transition hover:brightness-105"
                   >
-                    Start eye tracking
+                    <Play className="h-3.5 w-3.5" />
+                    <span>Start Eye Tracking</span>
                   </button>
                 )}
                 {trackingOn && (
-                  <button type="button" onClick={() => camera.pause()} className="min-h-12 rounded-xl border-2 border-pine/30 px-5 font-bold">Pause tracking</button>
+                  <button
+                    type="button"
+                    onClick={() => camera.pause()}
+                    className="inline-flex h-10 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-pine-2 px-4 text-xs font-bold text-cloud hover:bg-pine-3"
+                  >
+                    <Pause className="h-3.5 w-3.5 text-mint" />
+                    <span>Pause</span>
+                  </button>
                 )}
                 {camera.status === "paused" && (
-                  <button type="button" onClick={() => camera.resume()} className="min-h-12 rounded-xl bg-pine px-5 font-extrabold text-cloud">Resume tracking</button>
+                  <button
+                    type="button"
+                    onClick={() => camera.resume()}
+                    className="inline-flex h-10 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-mint px-4 text-xs font-extrabold text-pine"
+                  >
+                    <Play className="h-3.5 w-3.5" />
+                    <span>Resume</span>
+                  </button>
                 )}
                 {camera.status !== "idle" && (
-                  <button type="button" onClick={() => camera.stop()} className="min-h-12 rounded-xl border-2 border-red-400 px-4 font-bold text-red-900">Stop camera</button>
+                  <button
+                    type="button"
+                    onClick={() => camera.stop()}
+                    className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-cloud/20 px-3 text-xs font-bold text-cloud/85 hover:border-red-400 hover:text-red-300"
+                  >
+                    <Square className="h-3.5 w-3.5" />
+                    <span>Stop</span>
+                  </button>
                 )}
               </div>
-            </div>
-            {camera.error && <p className="mt-3 rounded-lg border border-red-300 bg-red-50 p-3 text-sm font-semibold text-red-900" role="alert">{camera.error}</p>}
-          </div>
-        </section>
 
-        <section className="mt-5 rounded-2xl border border-cloud-border bg-white p-4 sm:p-5" aria-label="Sentence strip">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-lg font-extrabold">Your sentence</h2>
-            <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={speakSentence} disabled={!sentence} className="min-h-12 rounded-xl bg-pine px-5 font-extrabold text-cloud disabled:opacity-50">Speak</button>
-              <button type="button" onClick={() => useTapTalkStore.getState().removeLastFromSentence()} disabled={sentenceStrip.length === 0} className="min-h-12 rounded-xl border-2 border-pine/30 px-4 font-bold disabled:opacity-50">Remove last card</button>
-              <button type="button" onClick={() => useTapTalkStore.getState().clearSentence()} disabled={sentenceStrip.length === 0} className="min-h-12 rounded-xl border-2 border-pine/30 px-4 font-bold disabled:opacity-50">Clear sentence</button>
-            </div>
-          </div>
-          <div className="mt-3 flex min-h-16 flex-wrap items-center gap-2 rounded-xl border-2 border-dashed border-pine/25 bg-cloud-card p-3" aria-live="polite">
-            {sentenceStrip.length ? sentenceStrip.map((card, index) => (
-              <span key={`${card.id}-${index}`} className="rounded-lg bg-white px-3 py-2 text-sm font-bold shadow-sm">
-                {card.emoji ?? card.icon ?? "💬"} {getLocalizedText(card.label, language)}
-              </span>
-            )) : <span className="text-sm text-pine/60">Selected vocabulary appears here.</span>}
-          </div>
-        </section>
+              {/* Eye Mode Selector (Single Eye / Squint / Head Pose) */}
+              <div className="space-y-2 border-t border-cloud/15 pt-3">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-cloud/60">
+                    Active Eye Mode
+                  </span>
+                  <span className="font-mono text-[10px] font-bold text-mint">
+                    Single-Eye Ready
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {EYE_MODES.map((m) => {
+                    const active = eyeMode === m.id;
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => setEyeMode(m.id)}
+                        title={m.shortDesc}
+                        className={`cursor-pointer rounded-xl px-2.5 py-2 text-left text-xs font-bold transition ${
+                          active
+                            ? "bg-mint text-pine"
+                            : "bg-pine-2/80 text-cloud/85 hover:bg-pine-3"
+                        }`}
+                      >
+                        {m.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="text-[11px] text-cloud/65">
+                  {EYE_MODES.find((m) => m.id === eyeMode)?.shortDesc}
+                </p>
+              </div>
 
-        <section className="mt-5 rounded-2xl border border-cloud-border bg-white p-4 sm:p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-xl font-extrabold">Communication board</h2>
-              <p className="mt-1 text-sm text-pine/70">
-                {currentCategory ? getLocalizedText(currentCategory.label, language) : "No category selected"} · {language.toUpperCase()} · {accessibility.gridSize} × {accessibility.gridSize}
-              </p>
-            </div>
-            <label className="text-sm font-bold">
-              Language
-              <select className="ml-2 min-h-11 rounded-lg border-2 border-cloud-border bg-white px-3" value={language} onChange={(event) => useTapTalkStore.getState().setLanguage(event.target.value as LanguageCode)}>
-                {LANGUAGES.map((code) => <option key={code} value={code}>{code.toUpperCase()}</option>)}
-              </select>
-            </label>
-          </div>
+              {/* Confirm Method Toggle */}
+              <div className="flex items-center justify-between gap-2 border-t border-cloud/15 pt-3">
+                <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-cloud/60">
+                  Confirm Action
+                </span>
+                <div className="flex rounded-xl bg-pine-2 p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmMode("blink")}
+                    className={`cursor-pointer rounded-lg px-2.5 py-1 text-[11px] font-extrabold transition ${
+                      confirmMode === "blink"
+                        ? "bg-mint text-pine"
+                        : "text-cloud/75 hover:text-cloud"
+                    }`}
+                  >
+                    Blink
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmMode("dwell")}
+                    className={`cursor-pointer rounded-lg px-2.5 py-1 text-[11px] font-extrabold transition ${
+                      confirmMode === "dwell"
+                        ? "bg-mint text-pine"
+                        : "text-cloud/75 hover:text-cloud"
+                    }`}
+                  >
+                    Dwell
+                  </button>
+                </div>
+              </div>
 
-          <nav className="mt-4 flex gap-2 overflow-x-auto pb-2" aria-label="Vocabulary categories">
-            {categories.map((category) => (
+              {/* Live Lock Telemetry */}
+              <div className="grid grid-cols-2 gap-2 border-t border-cloud/15 pt-3 text-xs">
+                <div className="rounded-xl bg-pine-2/60 px-3 py-2">
+                  <p className="font-mono text-[10px] uppercase text-cloud/55">
+                    Locked Tile
+                  </p>
+                  <p className="mt-0.5 truncate font-extrabold text-mint">
+                    {lockedCard
+                      ? getLocalizedText(lockedCard.label, language)
+                      : "Look at a tile"}
+                  </p>
+                </div>
+                <div className="rounded-xl bg-pine-2/60 px-3 py-2">
+                  <p className="font-mono text-[10px] uppercase text-cloud/55">
+                    Last Confirmed
+                  </p>
+                  <p className="mt-0.5 truncate font-bold text-cloud">
+                    {lastConfirmed ?? "—"}
+                  </p>
+                </div>
+              </div>
+
+              {camera.error && (
+                <p
+                  role="alert"
+                  className="rounded-xl border border-red-400/40 bg-red-500/10 p-2.5 text-xs font-semibold text-red-200"
+                >
+                  {camera.error}
+                </p>
+              )}
+            </div>
+          </section>
+
+          {/* Compact Sentence Strip */}
+          <section className="rounded-3xl border border-cloud-border bg-white p-4 shadow-sm">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display text-sm font-extrabold text-pine">
+                Your Sentence
+              </h2>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={speakSentence}
+                  disabled={!sentence}
+                  className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg bg-pine px-3 text-xs font-extrabold text-mint disabled:opacity-40"
+                >
+                  <Volume2 className="h-3.5 w-3.5" />
+                  <span>Speak</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    useTapTalkStore.getState().removeLastFromSentence()
+                  }
+                  disabled={sentenceStrip.length === 0}
+                  aria-label="Undo last card"
+                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-cloud-border text-pine disabled:opacity-40"
+                >
+                  <Undo2 className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => useTapTalkStore.getState().clearSentence()}
+                  disabled={sentenceStrip.length === 0}
+                  aria-label="Clear sentence"
+                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-cloud-border text-pine disabled:opacity-40"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+            <div className="mt-2.5 flex min-h-12 flex-wrap items-center gap-1.5 rounded-2xl border border-dashed border-pine/20 bg-cloud/70 p-2.5">
+              {sentenceStrip.length ? (
+                sentenceStrip.map((card, index) => (
+                  <span
+                    key={`${card.id}-${index}`}
+                    className="rounded-lg bg-white px-2.5 py-1 text-xs font-bold text-pine shadow-sm"
+                  >
+                    {card.emoji ?? "💬"} {getLocalizedText(card.label, language)}
+                  </span>
+                ))
+              ) : (
+                <span className="text-xs text-pine/55">
+                  Look at any tile &amp; blink to speak…
+                </span>
+              )}
+            </div>
+          </section>
+        </aside>
+
+        {/* RIGHT SIDE: Divided RealEye-Style Emotions & Needs Grid */}
+        <section className="flex flex-col gap-4">
+          {/* Category Filter Strip */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-cloud-border bg-white p-4 shadow-sm">
+            <nav
+              className="flex flex-wrap gap-2"
+              aria-label="Emotions and needs categories"
+            >
               <button
                 type="button"
-                key={category.id}
-                onClick={() => chooseCategory(category.id)}
-                aria-pressed={category.id === currentCategory?.id}
-                className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl border-2 px-4 text-sm font-extrabold ${category.id === currentCategory?.id ? "border-pine bg-pine text-cloud" : "border-pine/20 bg-white hover:bg-mint-soft"}`}
+                onClick={() => setSelectedCategoryId("__all__")}
+                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold transition ${
+                  selectedCategoryId === "__all__"
+                    ? "bg-pine text-mint"
+                    : "border border-cloud-border bg-cloud text-pine hover:border-pine/40"
+                }`}
               >
-                <CategoryIcon name={category.icon} />
-                <span>{getLocalizedText(category.label, language)}</span>
+                <LayoutGrid className="h-3.5 w-3.5" />
+                <span>All Needs &amp; Emotions ({cards.length})</span>
               </button>
-            ))}
-          </nav>
+              {categories.map((category) => {
+                const active = selectedCategoryId === category.id;
+                return (
+                  <button
+                    type="button"
+                    key={category.id}
+                    onClick={() => setSelectedCategoryId(category.id)}
+                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold transition ${
+                      active
+                        ? "bg-pine text-mint"
+                        : "border border-cloud-border bg-cloud text-pine hover:border-pine/40"
+                    }`}
+                  >
+                    <CategoryIcon name={category.icon} />
+                    <span>{getLocalizedText(category.label, language)}</span>
+                  </button>
+                );
+              })}
+            </nav>
 
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-mint/20 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-pine">
+              <Sparkles className="h-3 w-3 text-pine-3" />
+              {confirmMode === "blink" ? "Look → Blink to Confirm" : "Dwell Auto-Select"}
+            </span>
+          </div>
+
+          {/* RealEye-Divided Tracking Grid */}
           <div
             ref={gridRef}
             role="group"
-            aria-label={`${currentCategory ? getLocalizedText(currentCategory.label, language) : "Communication"} vocabulary`}
-            onKeyDown={handleGridKeyDown}
-            className="mt-3 grid gap-3 rounded-xl border-2 border-pine/25 bg-cloud-card p-3 sm:gap-4 sm:p-4"
-            style={{ gridTemplateColumns: `repeat(${accessibility.gridSize}, minmax(0, 1fr))` }}
+            aria-label="Emotions and needs eye-gaze grid"
+            className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 xl:grid-cols-4"
           >
-            {visibleCards.map((card) => {
+            {visibleCards.map((card, index) => {
               const focused = focusedCardId === card.id;
+              const isEmergency =
+                card.id === "need-help" || card.id === "need-pain";
               return (
                 <button
                   type="button"
                   key={card.id}
                   data-gaze-card-id={card.id}
-                  aria-label={getLocalizedText(card.label, language)}
-                  onClick={() => activateCard(card, true)}
-                  className={`relative flex min-h-24 flex-col items-center justify-center gap-2 overflow-hidden rounded-xl border-2 px-2 py-3 text-center font-bold transition focus-visible:outline focus-visible:outline-4 focus-visible:outline-mint sm:min-h-28 ${
-                    accessibility.contrast === "high" ? "border-black bg-white text-black" : "border-pine/20 bg-white text-pine"
-                  } ${focused ? `border-pine-3 ${accessibility.highVisibilityFocus ? "ring-4" : "ring-2"} ring-mint` : ""}`}
+                  onClick={() => activateCard(card, "Touch")}
+                  className={`group relative flex min-h-[142px] cursor-pointer flex-col items-center justify-center gap-2.5 overflow-hidden rounded-3xl border-2 p-4 text-center transition-all duration-150 sm:min-h-[156px] ${
+                    focused
+                      ? "scale-[1.02] border-mint bg-pine text-cloud shadow-xl shadow-pine/20 ring-4 ring-mint/40"
+                      : isEmergency
+                      ? "border-amber-300/80 bg-white text-pine hover:border-pine"
+                      : "border-cloud-border bg-white text-pine hover:border-pine/50 hover:shadow-md"
+                  }`}
                 >
-                  {focused && (
+                  {/* Grid Cell Coordinate Index */}
+                  <span
+                    className={`absolute left-3 top-2.5 font-mono text-[10px] font-bold ${
+                      focused ? "text-mint" : "text-pine/35"
+                    }`}
+                  >
+                    {String(index + 1).padStart(2, "0")}
+                  </span>
+
+                  {isEmergency && (
                     <span
-                      aria-hidden="true"
-                      className="absolute inset-x-0 bottom-0 h-1.5 origin-left bg-mint"
-                      style={{ transform: `scaleX(${dwellProgress})` }}
-                    />
+                      className={`absolute right-3 top-2.5 rounded-full px-2 py-0.5 font-mono text-[9px] font-bold uppercase ${
+                        focused
+                          ? "bg-mint text-pine"
+                          : "bg-amber-100 text-amber-900"
+                      }`}
+                    >
+                      Alert
+                    </span>
                   )}
-                  <span aria-hidden="true" className="text-2xl sm:text-3xl">{card.emoji ?? card.icon ?? "💬"}</span>
-                  <span className="text-xs sm:text-sm">{getLocalizedText(card.label, language)}</span>
+
+                  {focused && (
+                    <span className="absolute right-3 top-2.5 inline-flex items-center gap-1 rounded-full bg-mint px-2 py-0.5 font-mono text-[9px] font-extrabold uppercase text-pine">
+                      <CheckCircle2 className="h-3 w-3" />
+                      {confirmMode === "blink" ? "Blink Now" : "Locking"}
+                    </span>
+                  )}
+
+                  <span aria-hidden="true" className="text-4xl transition-transform group-hover:scale-110">
+                    {card.emoji ?? "💬"}
+                  </span>
+                  <span className="font-display text-base font-extrabold leading-tight">
+                    {getLocalizedText(card.label, language)}
+                  </span>
+
+                  {/* Bottom Lock / Dwell Progress */}
+                  <span
+                    aria-hidden="true"
+                    className={`absolute inset-x-0 bottom-0 h-1.5 origin-left transition-transform duration-100 ${
+                      focused ? "bg-mint" : "bg-transparent"
+                    }`}
+                    style={{
+                      transform: `scaleX(${focused ? dwellProgress : 0})`,
+                    }}
+                  />
                 </button>
               );
             })}
-            {visibleCards.length === 0 && (
-              <p className="col-span-full rounded-lg border border-dashed border-pine/30 p-6 text-center text-sm">
-                No cards are saved in this category yet. Add vocabulary in Studio or choose another category.
-              </p>
-            )}
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm font-semibold" role="status" aria-live="polite">
-              {camera.status === "paused" ? "Paused — gaze cannot select cards." : focusedCardId ? `Focus: ${getLocalizedText(visibleCards.find((card) => card.id === focusedCardId)?.label, language) || "vocabulary card"}` : "Focus a card with gaze, touch, mouse, or keyboard."}
-            </p>
-            <div className="flex min-w-48 items-center gap-2" role="progressbar" aria-label="Gaze dwell progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(dwellProgress * 100)}>
-              <span className="text-xs font-bold">Dwell</span>
-              <span className="h-2 flex-1 overflow-hidden rounded-full bg-pine/15">
-                <span className="block h-full origin-left rounded-full bg-pine-3" style={{ transform: `scaleX(${dwellProgress})` }} />
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-bold">{categoryCards.length ? `${page + 1} / ${Math.max(1, Math.ceil(categoryCards.length / pageSize))}` : "0 cards"}</span>
-              <button type="button" onClick={() => setPage((current) => Math.max(0, current - 1))} disabled={page === 0} className="min-h-11 min-w-11 rounded-lg border-2 border-pine/25 px-3 font-bold disabled:opacity-40" aria-label="Previous grid page">←</button>
-              <button type="button" onClick={() => setPage((current) => Math.min(Math.max(0, Math.ceil(categoryCards.length / pageSize) - 1), current + 1))} disabled={page >= Math.ceil(categoryCards.length / pageSize) - 1} className="min-h-11 min-w-11 rounded-lg border-2 border-pine/25 px-3 font-bold disabled:opacity-40" aria-label="Next grid page">→</button>
-            </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-pine/60">
+            <span className="inline-flex items-center gap-1.5">
+              <Activity className="h-3.5 w-3.5 text-pine-3" />
+              RealEye-style One-Euro smoothing + {DEADZONE_PX}px micro-saccade lock active
+            </span>
+            <span>
+              Mean profile error: {Math.round(profile.verification.meanErrorPx)} px
+            </span>
           </div>
-          {gazePosition && canShowGaze && (
-            <div
-              aria-hidden="true"
-              className="pointer-events-none fixed left-0 top-0 z-50 h-5 w-5 rounded-full border-[3px] border-white bg-mint shadow-[0_0_0_3px_#0B2821] transition-transform duration-75 ease-out will-change-transform"
-              style={{
-                transform: `translate3d(${gazePosition.x - 10}px, ${gazePosition.y - 10}px, 0)`,
-              }}
-            />
-          )}
-          {gazeMapped && canShowGaze && (
-            <p className="mt-2 text-xs font-semibold text-pine/65" aria-live="off">
-              Gaze estimate: {Math.round(gazeMapped.x * 100)}%, {Math.round(gazeMapped.y * 100)}% of screen
-            </p>
-          )}
         </section>
-
-        <footer className="mt-5 flex flex-wrap items-center justify-between gap-3 text-sm">
-          <p>Configured dwell: {accessibility.dwellTimeMs} ms · {speech.speakOnTap ? "Speak on selection on" : "Speak on selection off"}</p>
-          <div className="flex gap-2">
-            <Link href="/accessibility" className="inline-flex min-h-11 items-center rounded-lg border-2 border-pine/25 bg-white px-4 font-bold">Accessibility settings</Link>
-            <Link href="/board" className="inline-flex min-h-11 items-center rounded-lg border-2 border-pine/25 bg-white px-4 font-bold">Use touch or scanning</Link>
-          </div>
-        </footer>
       </div>
+
+      {/* Ultra-smooth GPU Gaze Cursor */}
+      {gazePosition && trackingOn && !camera.stale && (
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none fixed left-0 top-0 z-50 h-6 w-6 rounded-full border-[3px] border-white shadow-[0_0_0_3px_#061814] transition-transform duration-75 ease-out will-change-transform ${
+            blinkDetected ? "scale-125 bg-yellow-300" : "bg-mint"
+          }`}
+          style={{
+            transform: `translate3d(${gazePosition.x - 12}px, ${gazePosition.y - 12}px, 0)`,
+          }}
+        />
+      )}
+
+      {/* Caregiver Emergency Alert Overlay (triggered on Help / Pain!) */}
+      {alertTrigger && (
+        <AlertDispatchOverlay
+          alert={alertTrigger}
+          contacts={contacts}
+          repeatSeconds={repeatSeconds}
+          onChangeRepeat={(secs) => {
+            setRepeatSeconds(secs);
+            try {
+              window.localStorage.setItem(REPEAT_STORAGE_KEY, String(secs));
+            } catch {
+              // ignore storage errors
+            }
+          }}
+          onDismiss={() => setAlertTrigger(null)}
+        />
+      )}
     </main>
   );
 }

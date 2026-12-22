@@ -131,36 +131,69 @@ export default function LoginPage() {
         {/* Main auth layout */}
         <main className="flex flex-1 items-center justify-center py-10 sm:py-14">
           <div className="grid w-full max-w-4xl overflow-hidden rounded-3xl border border-[#184438] bg-[#0B2821] shadow-2xl shadow-black/40 lg:grid-cols-12">
-            {/* Left accent panel */}
-            <section className="relative flex flex-col justify-between bg-[#08201A] p-7 sm:p-9 lg:col-span-5 lg:border-r lg:border-[#184438]">
-              <div className="space-y-5">
+            {/* Left interactive preview panel */}
+            <section className="relative flex flex-col justify-between overflow-hidden bg-[#08201A] p-7 sm:p-9 lg:col-span-5 lg:border-r lg:border-[#184438]">
+              <div className="pointer-events-none absolute -left-20 -top-20 h-56 w-56 rounded-full bg-[#34D399]/10 blur-3xl" />
+
+              <div className="relative space-y-5">
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-[#34D399]/35 bg-[#123A30] px-3 py-1 text-xs font-bold text-[#34D399]">
                   <Sparkles className="h-3.5 w-3.5" />
-                  <span>Demo Workspace</span>
+                  <span>TapTalk — Powered By Blink</span>
                 </span>
                 <h1 className="font-display text-3xl font-extrabold leading-tight tracking-tight text-[#ECEFED]">
-                  Welcome back to TapTalk
+                  Welcome back to your{" "}
+                  <span className="text-[#34D399]">adaptive</span> voice studio
                 </h1>
                 <p className="text-sm leading-relaxed text-[#ECEFED]/75">
-                  Sign in to sync your personalized AAC boards, caregiver
-                  profiles, and eye-blink alert preferences directly inside this
-                  offline-first browser demo.
+                  Jump straight into single-eye blink tracking, head-pose
+                  steering, multilingual AAC boards, and emergency caregiver
+                  alerts.
                 </p>
+
+                {/* Compact Live Feature Pills */}
+                <div className="grid grid-cols-1 gap-2 pt-2">
+                  {[
+                    {
+                      title: "Single-Eye & Squint Safe",
+                      sub: "Left eye, right eye, or dual-squint head pose",
+                    },
+                    {
+                      title: "RealEye-Smooth Gaze Lock",
+                      sub: "Dual One-Euro filter + blink-to-confirm tiles",
+                    },
+                    {
+                      title: "5s / 10s Emergency Dispatch",
+                      sub: "4 demo contacts + 2 slots & Shake-to-Stop",
+                    },
+                  ].map((item) => (
+                    <div
+                      key={item.title}
+                      className="rounded-2xl border border-[#1E4D40]/90 bg-[#0B2821]/80 px-3.5 py-2.5 transition hover:border-[#34D399]/40"
+                    >
+                      <p className="text-xs font-extrabold text-[#ECEFED]">
+                        {item.title}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-[#ECEFED]/60">
+                        {item.sub}
+                      </p>
+                    </div>
+                  ))}
+                </div>
               </div>
 
-              <div className="mt-8 space-y-3 border-t border-[#184438] pt-6 text-xs text-[#ECEFED]/80">
+              <div className="relative mt-6 space-y-2.5 border-t border-[#184438] pt-5 text-xs text-[#ECEFED]/80">
                 <div className="flex items-start gap-2.5">
                   <WifiOff className="mt-0.5 h-4 w-4 shrink-0 text-[#34D399]" />
                   <span>
-                    <strong className="text-[#ECEFED]">Local-first auth:</strong>{" "}
-                    Credentials are stored only in your browser for demo use.
+                    <strong className="text-[#ECEFED]">Offline-first:</strong>{" "}
+                    Works completely local with FastAPI sync when online.
                   </span>
                 </div>
                 <div className="flex items-start gap-2.5">
                   <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#34D399]" />
                   <span>
-                    <strong className="text-[#ECEFED]">Instant access:</strong>{" "}
-                    Use Quick-Fill to explore as a Family Caregiver right away.
+                    <strong className="text-[#ECEFED]">One-click demo:</strong>{" "}
+                    Hit <span className="text-[#34D399] font-bold">Demo Quick-Fill</span> to sign in instantly.
                   </span>
                 </div>
               </div>

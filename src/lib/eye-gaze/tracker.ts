@@ -6,6 +6,8 @@ import type {
 import { EYE_GAZE_CONFIG } from "@/lib/eye-gaze/config";
 import { OneEuroFilter } from "@/lib/oneEuroFilter";
 
+export type TrackingEyeMode = "left" | "right" | "squint-single" | "head-pose";
+
 export interface EyeGazeSample {
   x: number;
   y: number;
@@ -16,6 +18,18 @@ export interface EyeGazeSample {
   faceCenterY: number;
   faceWidth: number;
   headMovement: boolean;
+  // Per-eye telemetry for single-eye tracking & blink-to-confirm
+  leftX: number | null;
+  leftY: number | null;
+  leftOpenRatio: number;
+  leftBlinkScore: number;
+  rightX: number | null;
+  rightY: number | null;
+  rightOpenRatio: number;
+  rightBlinkScore: number;
+  // Head pose telemetry for dual-squint users (nose tip relative to face center)
+  headYaw: number;
+  headPitch: number;
 }
 
 export type TrackingMessage =
@@ -23,7 +37,7 @@ export type TrackingMessage =
   | "Center your face in the camera"
   | "Move closer to the camera"
   | "Move farther from the camera"
-  | "Keep both eyes visible"
+  | "Keep at least one eye visible"
   | "Keep both eyes open"
   | "Open your eyes a little wider"
   | "Look toward the camera"
@@ -40,7 +54,7 @@ export interface EyeGazeTracker {
   close(): void;
 }
 
-// MediaPipe Tasks Vision 1.5.0 eye contours and iris connections use these 478-point indices.
+// MediaPipe Tasks Vision 478-point landmark indices
 const EYE_TOPOLOGY = {
   left: {
     corners: [362, 263],
@@ -70,7 +84,11 @@ function averageLandmarks(
 }
 
 function getBlendshapeScore(result: FaceLandmarkerResult, name: string): number {
-  return result.faceBlendshapes[0]?.categories.find((category) => category.categoryName === name)?.score ?? 0;
+  return (
+    result.faceBlendshapes[0]?.categories.find(
+      (category) => category.categoryName === name
+    )?.score ?? 0
+  );
 }
 
 function faceBounds(landmarks: NormalizedLandmark[]) {
@@ -80,12 +98,15 @@ function faceBounds(landmarks: NormalizedLandmark[]) {
   const maxX = Math.max(...xs);
   const minY = Math.min(...ys);
   const maxY = Math.max(...ys);
+  const width = maxX - minX;
+  const height = maxY - minY;
   return {
     minX,
     maxX,
     minY,
     maxY,
-    width: maxX - minX,
+    width,
+    height,
     centerX: (minX + maxX) / 2,
     centerY: (minY + maxY) / 2,
   };
@@ -95,7 +116,6 @@ function getEyeMeasurement(
   landmarks: NormalizedLandmark[],
   topology: (typeof EYE_TOPOLOGY)[keyof typeof EYE_TOPOLOGY]
 ) {
-  // Normalize each iris center inside its eye-corner and eyelid rectangle.
   const firstCorner = landmarks[topology.corners[0]];
   const secondCorner = landmarks[topology.corners[1]];
   const cornerMinX = Math.min(firstCorner.x, secondCorner.x);
@@ -105,14 +125,9 @@ function getEyeMeasurement(
   const lowerLid = landmarks[topology.lids[1]];
   const eyeHeight = Math.abs(lowerLid.y - upperLid.y);
   const iris = averageLandmarks(landmarks, topology.iris);
-  const top = Math.min(upperLid.y, lowerLid.y);
-  const bottom = Math.max(upperLid.y, lowerLid.y);
-
-  if (
-    eyeWidth < EYE_GAZE_CONFIG.minimumEyeWidth ||
-    bottom - top < EYE_GAZE_CONFIG.minimumEyeHeight
-  ) return null;
   const midY = (firstCorner.y + secondCorner.y) / 2;
+
+  if (eyeWidth < EYE_GAZE_CONFIG.minimumEyeWidth * 0.7) return null;
   return {
     x: (iris.x - cornerMinX) / eyeWidth,
     y: (iris.y - midY) / eyeWidth,
@@ -148,16 +163,82 @@ export function estimateEyeGaze(
 
   const left = getEyeMeasurement(landmarks, EYE_TOPOLOGY.left);
   const right = getEyeMeasurement(landmarks, EYE_TOPOLOGY.right);
-  if (!left || !right) return { sample: null, message: "Keep both eyes visible" };
+  const leftBlinkScore = getBlendshapeScore(
+    result,
+    EYE_TOPOLOGY.left.blinkBlendshape
+  );
+  const rightBlinkScore = getBlendshapeScore(
+    result,
+    EYE_TOPOLOGY.right.blinkBlendshape
+  );
 
-  const closed =
+  // Nose tip (landmark 1) relative to face center for smooth head-pose mode (dual-eye squint)
+  const nose = landmarks[1];
+  const headYaw =
+    bounds.width > 0 ? (nose.x - bounds.centerX) / bounds.width : 0;
+  const headPitch =
+    bounds.height > 0 ? (nose.y - bounds.centerY) / bounds.height : 0;
+
+  // Support single-eye tracking: require at least one eye OR valid face landmarks.
+  if (!left && !right) {
+    return {
+      sample: {
+        x: 0.5 - headYaw * 2.2,
+        y: headPitch * 2.2,
+        quality: 0.55,
+        eyesOpen: false,
+        timestamp,
+        faceCenterX: bounds.centerX,
+        faceCenterY: bounds.centerY,
+        faceWidth: bounds.width,
+        headMovement: false,
+        leftX: null,
+        leftY: null,
+        leftOpenRatio: 0,
+        leftBlinkScore,
+        rightX: null,
+        rightY: null,
+        rightOpenRatio: 0,
+        rightBlinkScore,
+        headYaw,
+        headPitch,
+      },
+      message: "Keep at least one eye visible",
+    };
+  }
+
+  const leftClosed =
+    !left ||
     left.openRatio < EYE_GAZE_CONFIG.minimumEyeOpenRatio ||
+    leftBlinkScore > EYE_GAZE_CONFIG.maximumBlinkBlendshape;
+  const rightClosed =
+    !right ||
     right.openRatio < EYE_GAZE_CONFIG.minimumEyeOpenRatio ||
-    getBlendshapeScore(result, EYE_TOPOLOGY.left.blinkBlendshape) >
-      EYE_GAZE_CONFIG.maximumBlinkBlendshape ||
-    getBlendshapeScore(result, EYE_TOPOLOGY.right.blinkBlendshape) >
-      EYE_GAZE_CONFIG.maximumBlinkBlendshape;
-  if (closed) return { sample: null, message: "Keep both eyes open" };
+    rightBlinkScore > EYE_GAZE_CONFIG.maximumBlinkBlendshape;
+
+  const bothClosed = leftClosed && rightClosed;
+
+  // Combine available eyes cleanly; prefer open eye if only one is open (single-eye squint friendly!)
+  const bestX =
+    !leftClosed && left && !rightClosed && right
+      ? (left.x + right.x) / 2
+      : !leftClosed && left
+      ? left.x
+      : !rightClosed && right
+      ? right.x
+      : left
+      ? left.x
+      : right!.x;
+  const bestY =
+    !leftClosed && left && !rightClosed && right
+      ? (left.y + right.y) / 2
+      : !leftClosed && left
+      ? left.y
+      : !rightClosed && right
+      ? right.y
+      : left
+      ? left.y
+      : right!.y;
 
   const headMovement = previousFace
     ? Math.hypot(bounds.centerX - previousFace.x, bounds.centerY - previousFace.y) >
@@ -165,6 +246,7 @@ export function estimateEyeGaze(
       Math.abs(bounds.width - previousFace.width) >
         previousFace.width * EYE_GAZE_CONFIG.maximumHeadWidthChangeRatio
     : false;
+
   const faceCenterQuality = Math.max(
     0,
     1 -
@@ -180,43 +262,50 @@ export function estimateEyeGaze(
       Math.abs(bounds.width - EYE_GAZE_CONFIG.faceWidthQualityTarget) /
         EYE_GAZE_CONFIG.faceSizeQualityRange
   );
+  const maxOpenRatio = Math.max(left?.openRatio ?? 0, right?.openRatio ?? 0);
   const eyeOpenQuality = Math.min(
     1,
-    (left.openRatio + right.openRatio) / 2 / EYE_GAZE_CONFIG.qualityEyeOpenRatioTarget
+    maxOpenRatio / EYE_GAZE_CONFIG.qualityEyeOpenRatioTarget
   );
-  const eyeAgreementQuality = Math.max(
-    0,
-    1 - Math.abs(left.x - right.x) / EYE_GAZE_CONFIG.eyeAgreementQualityRange
-  );
+
   const quality = headMovement
-    ? 0
-    : Math.min(faceCenterQuality, faceSizeQuality, eyeOpenQuality, eyeAgreementQuality);
-  const message: TrackingMessage = headMovement
+    ? 0.25
+    : Math.min(faceCenterQuality, faceSizeQuality, Math.max(0.55, eyeOpenQuality));
+
+  const message: TrackingMessage = bothClosed
+    ? "Keep both eyes open"
+    : headMovement
     ? "Hold your head still"
     : faceCenterQuality < EYE_GAZE_CONFIG.minimumSampleQuality
-      ? "Center your face in the camera"
-      : faceSizeQuality < EYE_GAZE_CONFIG.minimumSampleQuality
-        ? bounds.width > EYE_GAZE_CONFIG.faceWidthQualityTarget
-          ? "Move farther from the camera"
-          : "Move closer to the camera"
-        : eyeOpenQuality < EYE_GAZE_CONFIG.minimumSampleQuality
-          ? "Open your eyes a little wider"
-          : eyeAgreementQuality < EYE_GAZE_CONFIG.minimumSampleQuality
-            ? "Look toward the camera"
-            : "Tracking eyes";
-  const sample: EyeGazeSample = {
-    x: (left.x + right.x) / 2,
-    y: (left.y + right.y) / 2,
-    quality,
-    eyesOpen: true,
-    timestamp,
-    faceCenterX: bounds.centerX,
-    faceCenterY: bounds.centerY,
-    faceWidth: bounds.width,
-    headMovement,
-  };
+    ? "Center your face in the camera"
+    : faceSizeQuality < EYE_GAZE_CONFIG.minimumSampleQuality
+    ? bounds.width > EYE_GAZE_CONFIG.faceWidthQualityTarget
+      ? "Move farther from the camera"
+      : "Move closer to the camera"
+    : "Tracking eyes";
+
   return {
-    sample,
+    sample: {
+      x: bestX,
+      y: bestY,
+      quality,
+      eyesOpen: !bothClosed,
+      timestamp,
+      faceCenterX: bounds.centerX,
+      faceCenterY: bounds.centerY,
+      faceWidth: bounds.width,
+      headMovement,
+      leftX: left?.x ?? null,
+      leftY: left?.y ?? null,
+      leftOpenRatio: left?.openRatio ?? 0,
+      leftBlinkScore,
+      rightX: right?.x ?? null,
+      rightY: right?.y ?? null,
+      rightOpenRatio: right?.openRatio ?? 0,
+      rightBlinkScore,
+      headYaw,
+      headPitch,
+    },
     message,
   };
 }
@@ -224,7 +313,6 @@ export function estimateEyeGaze(
 export async function createEyeGazeTracker(): Promise<EyeGazeTracker> {
   const vision = await import("@mediapipe/tasks-vision");
   const fileset = await vision.FilesetResolver.forVisionTasks("/mediapipe/wasm");
-  // Landmark coordinates stay in camera space; calibration and live share that orientation.
   const commonOptions = {
     baseOptions: {
       modelAssetPath: "/mediapipe/face_landmarker.task",
@@ -252,8 +340,8 @@ export async function createEyeGazeTracker(): Promise<EyeGazeTracker> {
 
   let previousFace: { x: number; y: number; width: number } | undefined;
   let closed = false;
-  const xFilter = new OneEuroFilter(1.2, 0.03, 1.0);
-  const yFilter = new OneEuroFilter(1.2, 0.03, 1.0);
+  const xFilter = new OneEuroFilter(1.0, 0.02, 1.0);
+  const yFilter = new OneEuroFilter(1.0, 0.02, 1.0);
   return {
     detect(video, timestamp) {
       if (closed || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
