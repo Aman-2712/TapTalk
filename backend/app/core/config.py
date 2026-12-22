@@ -80,6 +80,15 @@ class Settings(BaseSettings):
     # ── CORS ──────────────────────────────────────────────────
     cors_origins: str = "http://localhost:3000"
 
+    # ── Real Caregiver Alerts (Resend Email + Fast2SMS / Twilio SMS) ──
+    resend_api_key: str = ""
+    resend_from_email: str = "TapTalk Alerts <onboarding@resend.dev>"
+    caregiver_alert_emails: str = ""
+    fast2sms_api_key: str = ""
+    twilio_account_sid: str = ""
+    twilio_auth_token: str = ""
+    twilio_from_number: str = ""
+
     @property
     def cors_origins_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",")]

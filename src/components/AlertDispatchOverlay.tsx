@@ -20,6 +20,10 @@ import {
   triggerHaptic,
   type AlertChimePattern,
 } from "@/lib/alertEngine";
+import {
+  dispatchBackendAlert,
+  type AlertChannelStatus,
+} from "@/lib/backendApi";
 import type { EmergencyContact } from "@/types/aac";
 
 export interface ActiveAlertPayload {
@@ -54,6 +58,9 @@ export function AlertDispatchOverlay({
       ? Notification.permission
       : "unsupported"
   );
+  const [channelStatuses, setChannelStatuses] = useState<AlertChannelStatus[]>(
+    []
+  );
 
   const stopAlert = useCallback(
     (how: "shake" | "respond" | "manual") => {
@@ -87,8 +94,17 @@ export function AlertDispatchOverlay({
       1
     );
     if (sent) setOsNotifStatus("sent");
+
+    void dispatchBackendAlert({
+      needLabel: alert.needLabel,
+      spokenMessage: alert.spokenMessage,
+      chimePattern: alert.chimePattern,
+      source: alert.source,
+      contacts: contacts.map((c) => ({ name: c.name, phone: c.phone })),
+    }).then((channels) => setChannelStatuses(channels));
+
     return () => stopAlertChime();
-  }, [alert, contacts.length, repeatSeconds]);
+  }, [alert, contacts, repeatSeconds]);
 
   // Repeat alarm automatically every 5s or 10s until a caregiver responds or shakes to stop
   useEffect(() => {
@@ -212,10 +228,10 @@ export function AlertDispatchOverlay({
               </div>
             </div>
 
-            {/* Emergency Contacts Receiving Demo Notification */}
+            {/* Emergency Contacts Receiving Notification */}
             <div className="space-y-2">
               <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-cloud/55">
-                Demo Notification Sent To ({contacts.length} Contacts)
+                Dispatched To ({contacts.length} Contacts)
               </p>
               <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {contacts.map((c) => (
@@ -233,11 +249,30 @@ export function AlertDispatchOverlay({
                       </p>
                     </div>
                     <span className="shrink-0 rounded-full bg-mint/20 px-2 py-0.5 text-[10px] font-bold text-mint">
-                      Sent
+                      {channelStatuses.some((ch) => ch.status === "SENT")
+                        ? "SMS/Email Sent"
+                        : "Alerted"}
                     </span>
                   </li>
                 ))}
               </ul>
+              {channelStatuses.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {channelStatuses.map((ch) => (
+                    <span
+                      key={ch.channel}
+                      title={ch.detail}
+                      className={`rounded-lg px-2 py-1 font-mono text-[10px] font-bold ${
+                        ch.status === "SENT"
+                          ? "bg-mint/20 text-mint"
+                          : "bg-pine-2 text-cloud/70"
+                      }`}
+                    >
+                      {ch.channel.toUpperCase()}: {ch.status}
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Shake-to-Stop + Caregiver Respond Actions */}

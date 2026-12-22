@@ -199,8 +199,6 @@ export function LiveRoute() {
   );
 
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>("__all__");
-  const [largePagedMode, setLargePagedMode] = useState<boolean>(true);
-  const [gridPage, setGridPage] = useState<number>(0);
   const [driftOffset, setDriftOffset] = useState<{ dx: number; dy: number }>({
     dx: 0,
     dy: 0,
@@ -232,13 +230,15 @@ export function LiveRoute() {
     return cards.filter((card) => card.categoryId === selectedCategoryId);
   }, [cards, selectedCategoryId]);
 
-  const PAGE_SIZE = 6;
-  const totalPages = Math.max(1, Math.ceil(filteredCards.length / PAGE_SIZE));
-  const safePage = Math.min(gridPage, totalPages - 1);
-  const visibleCards = useMemo(() => {
-    if (!largePagedMode) return filteredCards;
-    return filteredCards.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
-  }, [filteredCards, largePagedMode, safePage]);
+  const coreCards = useMemo(
+    () => filteredCards.filter((c) => !c.id.startsWith("custom-")),
+    [filteredCards]
+  );
+  const customSubGridCards = useMemo(
+    () => filteredCards.filter((c) => c.id.startsWith("custom-")),
+    [filteredCards]
+  );
+  const visibleCards = filteredCards;
 
   const sentence = sentenceText(sentenceStrip, language);
 
@@ -473,8 +473,13 @@ export function LiveRoute() {
         : 0;
       const normX = mapped.x + headCompX + driftOffset.dx;
       const normY = mapped.y + headCompY + driftOffset.dy;
-      rawX = Math.max(0, Math.min(window.innerWidth, normX * window.innerWidth));
-      rawY = Math.max(0, Math.min(window.innerHeight, normY * window.innerHeight));
+      // Map calibrated gaze [0.12 .. 0.88] directly onto the active right-hand grid bounds
+      // so zero gaze space is wasted on the left camera sidebar!
+      const gridBounds = gridRef.current.getBoundingClientRect();
+      const relX = Math.max(0, Math.min(1, (normX - 0.12) / 0.76));
+      const relY = Math.max(0, Math.min(1, (normY - 0.12) / 0.76));
+      rawX = gridBounds.left + 16 + relX * Math.max(100, gridBounds.width - 32);
+      rawY = gridBounds.top + 16 + relY * Math.max(100, gridBounds.height - 32);
     }
 
     // 3. 5-frame sliding median + One-Euro + 22px micro-saccade deadzone
@@ -603,12 +608,9 @@ export function LiveRoute() {
     const input = getActiveGazeInput(camera.sample, eyeMode);
     if (!input) return;
     const mapped = mapGazeWithProfile(profile, input);
-    const bounds = gridRef.current.getBoundingClientRect();
-    const targetNormX = (bounds.left + bounds.width / 2) / window.innerWidth;
-    const targetNormY = (bounds.top + bounds.height / 2) / window.innerHeight;
     setDriftOffset({
-      dx: targetNormX - mapped.x,
-      dy: targetNormY - mapped.y,
+      dx: 0.5 - mapped.x,
+      dy: 0.5 - mapped.y,
     });
   }
 
@@ -1065,29 +1067,6 @@ export function LiveRoute() {
             </nav>
 
             <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex rounded-xl border border-cloud-border bg-cloud p-0.5 text-[11px] font-extrabold">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setLargePagedMode(true);
-                    setGridPage(0);
-                  }}
-                  className={`cursor-pointer rounded-lg px-2.5 py-1 transition ${
-                    largePagedMode ? "bg-pine text-mint" : "text-pine/70"
-                  }`}
-                >
-                  6 Large Tiles
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setLargePagedMode(false)}
-                  className={`cursor-pointer rounded-lg px-2.5 py-1 transition ${
-                    !largePagedMode ? "bg-pine text-mint" : "text-pine/70"
-                  }`}
-                >
-                  Show All
-                </button>
-              </div>
               <button
                 type="button"
                 onClick={() => setShowAddNeed((prev) => !prev)}
@@ -1163,118 +1142,139 @@ export function LiveRoute() {
           )}
 
           {/* RealEye-Divided Tracking Grid */}
-          <div
-            ref={gridRef}
-            role="group"
-            aria-label="Emotions and needs eye-gaze grid"
-            className={`grid gap-4 ${
-              largePagedMode
-                ? "grid-cols-2 sm:grid-cols-3"
-                : "grid-cols-2 sm:grid-cols-3 xl:grid-cols-4"
-            }`}
-          >
-            {visibleCards.map((card, index) => {
-              const focused = focusedCardId === card.id;
-              const isEmergency =
-                card.id === "need-help" || card.id === "need-pain";
-              return (
-                <button
-                  type="button"
-                  key={card.id}
-                  data-gaze-card-id={card.id}
-                  onClick={() => activateCard(card, "Touch")}
-                  className={`group relative flex cursor-pointer flex-col items-center justify-center gap-2.5 overflow-hidden rounded-3xl border-2 p-4 text-center transition-all duration-150 ${
-                    largePagedMode
-                      ? "min-h-[195px] sm:min-h-[225px]"
-                      : "min-h-[142px] sm:min-h-[156px]"
-                  } ${
-                    focused
-                      ? "scale-[1.02] border-mint bg-pine text-cloud shadow-xl shadow-pine/20 ring-4 ring-mint/40"
-                      : isEmergency
-                      ? "border-amber-300/80 bg-white text-pine hover:border-pine"
-                      : "border-cloud-border bg-white text-pine hover:border-pine/50 hover:shadow-md"
-                  }`}
-                >
-                  {/* Grid Cell Coordinate Index */}
-                  <span
-                    className={`absolute left-3 top-2.5 font-mono text-[10px] font-bold ${
-                      focused ? "text-mint" : "text-pine/35"
+          {/* Unified Gaze Grid: Core Needs & Emotions + Custom Added Sub-Grid */}
+          <div ref={gridRef} className="space-y-6">
+            <div
+              role="group"
+              aria-label="Core emotions and needs eye-gaze grid"
+              className="grid grid-cols-2 gap-4 sm:grid-cols-3"
+            >
+              {coreCards.map((card, index) => {
+                const focused = focusedCardId === card.id;
+                const isEmergency =
+                  card.id === "need-help" || card.id === "need-pain";
+                return (
+                  <button
+                    type="button"
+                    key={card.id}
+                    data-gaze-card-id={card.id}
+                    onClick={() => activateCard(card, "Touch")}
+                    className={`group relative flex min-h-[155px] cursor-pointer flex-col items-center justify-center gap-2.5 overflow-hidden rounded-3xl border-2 p-4 text-center transition-all duration-150 sm:min-h-[175px] ${
+                      focused
+                        ? "scale-[1.02] border-mint bg-pine text-cloud shadow-xl shadow-pine/20 ring-4 ring-mint/40"
+                        : isEmergency
+                        ? "border-amber-300/80 bg-white text-pine hover:border-pine"
+                        : "border-cloud-border bg-white text-pine hover:border-pine/50 hover:shadow-md"
                     }`}
                   >
-                    {String(index + 1).padStart(2, "0")}
-                  </span>
-
-                  {isEmergency && (
                     <span
-                      className={`absolute right-3 top-2.5 rounded-full px-2 py-0.5 font-mono text-[9px] font-bold uppercase ${
-                        focused
-                          ? "bg-mint text-pine"
-                          : "bg-amber-100 text-amber-900"
+                      className={`absolute left-3 top-2.5 font-mono text-[10px] font-bold ${
+                        focused ? "text-mint" : "text-pine/35"
                       }`}
                     >
-                      Alert
+                      {String(index + 1).padStart(2, "0")}
                     </span>
-                  )}
 
-                  {focused && (
-                    <span className="absolute right-3 top-2.5 inline-flex items-center gap-1 rounded-full bg-mint px-2 py-0.5 font-mono text-[9px] font-extrabold uppercase text-pine">
-                      <CheckCircle2 className="h-3 w-3" />
-                      {confirmMode === "blink" ? "Blink Now" : "Locking"}
+                    {isEmergency && (
+                      <span
+                        className={`absolute right-3 top-2.5 rounded-full px-2 py-0.5 font-mono text-[9px] font-bold uppercase ${
+                          focused
+                            ? "bg-mint text-pine"
+                            : "bg-amber-100 text-amber-900"
+                        }`}
+                      >
+                        Alert
+                      </span>
+                    )}
+
+                    {focused && (
+                      <span className="absolute right-3 top-2.5 inline-flex items-center gap-1 rounded-full bg-mint px-2 py-0.5 font-mono text-[9px] font-extrabold uppercase text-pine">
+                        <CheckCircle2 className="h-3 w-3" />
+                        {confirmMode === "blink" ? "Blink Now" : "Locking"}
+                      </span>
+                    )}
+
+                    <span
+                      aria-hidden="true"
+                      className="text-4xl transition-transform group-hover:scale-110"
+                    >
+                      {card.emoji ?? "💬"}
                     </span>
-                  )}
+                    <span className="font-display text-base font-extrabold leading-tight">
+                      {getLocalizedText(card.label, language)}
+                    </span>
 
-                  <span aria-hidden="true" className="text-4xl transition-transform group-hover:scale-110">
-                    {card.emoji ?? "💬"}
-                  </span>
-                  <span className="font-display text-base font-extrabold leading-tight">
-                    {getLocalizedText(card.label, language)}
-                  </span>
+                    <span
+                      aria-hidden="true"
+                      className={`absolute inset-x-0 bottom-0 h-1.5 origin-left transition-transform duration-100 ${
+                        focused ? "bg-mint" : "bg-transparent"
+                      }`}
+                      style={{
+                        transform: `scaleX(${focused ? dwellProgress : 0})`,
+                      }}
+                    />
+                  </button>
+                );
+              })}
+            </div>
 
-                  {/* Bottom Lock / Dwell Progress */}
-                  <span
-                    aria-hidden="true"
-                    className={`absolute inset-x-0 bottom-0 h-1.5 origin-left transition-transform duration-100 ${
-                      focused ? "bg-mint" : "bg-transparent"
-                    }`}
-                    style={{
-                      transform: `scaleX(${focused ? dwellProgress : 0})`,
-                    }}
-                  />
-                </button>
-              );
-            })}
+            {customSubGridCards.length > 0 && (
+              <div className="space-y-3 rounded-3xl border-2 border-dashed border-mint/60 bg-white/75 p-4">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-pine">
+                    Custom Sub-Grid • Added Needs &amp; Emotions (
+                    {customSubGridCards.length})
+                  </span>
+                  <span className="rounded-full bg-mint/20 px-2.5 py-0.5 font-mono text-[10px] font-bold text-pine">
+                    Gaze &amp; Blink Ready
+                  </span>
+                </div>
+                <div
+                  role="group"
+                  aria-label="Custom sub-grid emotions and needs"
+                  className="grid grid-cols-2 gap-4 sm:grid-cols-3"
+                >
+                  {customSubGridCards.map((card, index) => {
+                    const focused = focusedCardId === card.id;
+                    return (
+                      <button
+                        type="button"
+                        key={card.id}
+                        data-gaze-card-id={card.id}
+                        onClick={() => activateCard(card, "Touch")}
+                        className={`group relative flex min-h-[145px] cursor-pointer flex-col items-center justify-center gap-2.5 overflow-hidden rounded-3xl border-2 p-4 text-center transition-all duration-150 ${
+                          focused
+                            ? "scale-[1.02] border-mint bg-pine text-cloud shadow-xl shadow-pine/20 ring-4 ring-mint/40"
+                            : "border-mint/50 bg-white text-pine hover:border-pine"
+                        }`}
+                      >
+                        <span
+                          className={`absolute left-3 top-2.5 font-mono text-[10px] font-bold ${
+                            focused ? "text-mint" : "text-pine/40"
+                          }`}
+                        >
+                          C{index + 1}
+                        </span>
+                        <span aria-hidden="true" className="text-4xl">
+                          {card.emoji ?? "🫶"}
+                        </span>
+                        <span className="font-display text-base font-extrabold leading-tight">
+                          {getLocalizedText(card.label, language)}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-pine/60">
             <span className="inline-flex items-center gap-1.5">
               <Activity className="h-3.5 w-3.5 text-pine-3" />
-              6-term Ridge polynomial + head compensation + 60fps RealEye glide
+              Grid-mapped 6-term polynomial + head compensation + 60fps RealEye
+              glide
             </span>
-            {largePagedMode && totalPages > 1 && (
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setGridPage((p) => Math.max(0, p - 1))}
-                  disabled={safePage === 0}
-                  className="cursor-pointer rounded-lg border border-cloud-border bg-white px-3 py-1 font-bold text-pine disabled:opacity-40"
-                >
-                  ← Prev 6
-                </button>
-                <span className="font-mono font-bold text-pine">
-                  Page {safePage + 1}/{totalPages}
-                </span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setGridPage((p) => Math.min(totalPages - 1, p + 1))
-                  }
-                  disabled={safePage >= totalPages - 1}
-                  className="cursor-pointer rounded-lg border border-cloud-border bg-white px-3 py-1 font-bold text-pine disabled:opacity-40"
-                >
-                  Next 6 →
-                </button>
-              </div>
-            )}
             <span>
               Mean error: {Math.round(profile.verification.meanErrorPx)} px
             </span>

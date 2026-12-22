@@ -223,6 +223,46 @@ export async function syncEyeGazeProfileToBackend(
   }
 }
 
+export interface AlertChannelStatus {
+  channel: string;
+  status: "SENT" | "NOT_CONFIGURED" | "FAILED" | "OFFLINE";
+  detail: string;
+}
+
+export async function dispatchBackendAlert(payload: {
+  needLabel: string;
+  spokenMessage: string;
+  chimePattern: string;
+  source: string;
+  contacts: { name: string; phone: string }[];
+}): Promise<AlertChannelStatus[]> {
+  try {
+    const res = await fetchWithTimeout(`${API_BASE}/alerts/dispatch`, {
+      method: "POST",
+      body: JSON.stringify({
+        need_label: payload.needLabel,
+        spoken_message: payload.spokenMessage,
+        chime_pattern: payload.chimePattern,
+        source: payload.source,
+        contacts: payload.contacts,
+      }),
+    });
+    if (res.ok) {
+      const data = (await res.json()) as { channels?: AlertChannelStatus[] };
+      if (Array.isArray(data.channels)) return data.channels;
+    }
+  } catch {
+    // Graceful local fallback
+  }
+  return [
+    {
+      channel: "local_alarm",
+      status: "OFFLINE",
+      detail: "FastAPI backend unreachable — running local siren & OS alerts",
+    },
+  ];
+}
+
 export interface VisualInteractionEvaluation {
   targetCell: string | null;
   confidence: number;
