@@ -1,0 +1,85 @@
+@import "tailwindcss";
+
+/*
+ * Optional BINGO Logo Font Slot:
+ * Drop your licensed font file at public/fonts/bingo.woff2 (or .ttf)
+ * and uncomment the block below.
+ *
+ * @font-face {
+ *   font-family: "BINGO";
+ *   src: url("/fonts/bingo.woff2") format("woff2"),
+ *        url("/fonts/bingo.ttf") format("truetype");
+ *   font-weight: 400 800;
+ *   font-style: normal;
+ *   font-display: swap;
+ * }
+ */
+
+:root {
+  /* TapTalk 45 / 45 / 10 Color System */
+  --cloud: #f6f9f8;
+  --cloud-card: #ffffff;
+  --cloud-border: #d7e3df;
+
+  --pine: #143b32;
+  --pine-soft: #1e5245;
+  --pine-deep: #0e2a23;
+
+  --mint: #34d399;
+  --mint-hover: #22c58b;
+  --mint-soft: #d1fae5;
+
+  /* Typography */
+  --font-display: "Orbitron", system-ui, sans-serif;
+  --font-body: "Manrope", system-ui, -apple-system, sans-serif;
+  --font-logo: "BINGO", "Fredoka", "Orbitron", system-ui, sans-serif;
+}
+
+[data-contrast="high"] {
+  --cloud: #ffffff;
+  --cloud-card: #ffffff;
+  --cloud-border: #0a201b;
+  --pine: #061814;
+  --pine-soft: #0c2b24;
+  --pine-deep: #000000;
+  --mint: #00e699;
+  --mint-soft: #b8ffdf;
+}
+
+@theme inline {
+  --color-cloud: var(--cloud);
+  --color-cloud-card: var(--cloud-card);
+  --color-cloud-border: var(--cloud-border);
+  --color-pine: var(--pine);
+  --color-pine-soft: var(--pine-soft);
+  --color-pine-deep: var(--pine-deep);
+  --color-mint: var(--mint);
+  --color-mint-hover: var(--mint-hover);
+  --color-mint-soft: var(--mint-soft);
+
+  --font-sans: var(--font-body);
+  --font-display: var(--font-display);
+  --font-logo: var(--font-logo);
+}
+
+html,
+body {
+  background-color: var(--cloud);
+  color: var(--pine);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-logo {
+  font-family: var(--font-logo);
+}
+
+/* High-visibility focus ring for switch scanning & keyboard accessibility */
+:focus-visible {
+  outline: 3px solid var(--mint);
+  outline-offset: 2px;
+}

@@ -1,0 +1,65 @@
+export type LanguageCode = "en" | "te" | "hi";
+
+export type GridSize = 2 | 3 | 4 | 5 | 6;
+
+export type ContrastMode = "standard" | "high";
+
+export type InteractionMode = "tap" | "dwell" | "scan";
+
+export interface LocalizedText {
+  en: string;
+  te?: string;
+  hi?: string;
+}
+
+export interface AACCategory {
+  id: string;
+  label: LocalizedText;
+  icon: string;
+  order: number;
+  isEmergency?: boolean;
+}
+
+export interface AACCard {
+  id: string;
+  categoryId: string;
+  label: LocalizedText;
+  phrase?: LocalizedText;
+  icon?: string;
+  emoji?: string;
+  imageUrl?: string;
+  audioDataUrl?: string;
+  order: number;
+  usageCount: number;
+  isQuickNeed?: boolean;
+}
+
+export interface SpeechSettings {
+  rate: number; // 0.5 - 1.8
+  pitch: number; // 0.6 - 1.6
+  volume: number; // 0 - 1
+  wordPauseMs: number; // 0 - 600
+  speakOnTap: boolean;
+  voiceURI?: string;
+}
+
+export interface AccessibilityProfile {
+  gridSize: GridSize;
+  fontScale: number; // 0.9 - 1.5
+  contrast: ContrastMode;
+  interactionMode: InteractionMode;
+  dwellTimeMs: number; // 400 - 2000
+  scanIntervalMs: number; // 800 - 3000
+  highVisibilityFocus: boolean;
+}
+
+export interface UsageLog {
+  id?: number;
+  timestamp: number;
+  cardIds: string[];
+  text: string;
+  language: LanguageCode;
+  tapsToExpress: number;
+  durationMs: number;
+  offline: boolean;
+}
