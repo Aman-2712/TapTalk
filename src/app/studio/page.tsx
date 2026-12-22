@@ -16,6 +16,7 @@ import {
   Unlock,
   Upload,
 } from "lucide-react";
+import { AuthGate } from "@/components/AuthGate";
 import { Navbar } from "@/components/home/Navbar";
 import {
   db,
@@ -29,7 +30,7 @@ import type { AACCard, AACCategory } from "@/types/aac";
 const PIN_KEY = "taptalk-caregiver-pin";
 const EMOJI_PRESETS = ["🆘", "💧", "🍵", "💊", "📞", "🛏️", "🎶", "❤️", "🏠", "😊", "🙏", "🍎"];
 
-export default function StudioPage() {
+function StudioContent() {
   const language = useTapTalkStore((s) => s.language);
   const unlocked = useTapTalkStore((s) => s.caregiverUnlocked);
   const setUnlocked = useTapTalkStore((s) => s.setCaregiverUnlocked);
@@ -585,5 +586,13 @@ export default function StudioPage() {
         )}
       </main>
     </div>
+  );
+}
+
+export default function StudioPage() {
+  return (
+    <AuthGate toolName="Caregiver Studio">
+      <StudioContent />
+    </AuthGate>
   );
 }

@@ -17,6 +17,7 @@ import {
   Wifi,
   WifiOff,
 } from "lucide-react";
+import { AuthGate } from "@/components/AuthGate";
 import { TapTalkLogo } from "@/components/TapTalkLogo";
 import { DEFAULT_CARDS, DEFAULT_CATEGORIES } from "@/data/defaultVocabulary";
 import { db, ensureDatabaseSeeded } from "@/lib/db";
@@ -31,7 +32,7 @@ const LANGUAGES: { code: LanguageCode; label: string }[] = [
   { code: "hi", label: "हिन्दी" },
 ];
 
-export default function BoardPage() {
+function BoardContent() {
   const {
     language,
     setLanguage,
@@ -508,5 +509,13 @@ export default function BoardPage() {
         </div>
       </main>
     </div>
+  );
+}
+
+export default function BoardPage() {
+  return (
+    <AuthGate toolName="the Communicator Board">
+      <BoardContent />
+    </AuthGate>
   );
 }

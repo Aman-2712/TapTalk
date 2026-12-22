@@ -88,7 +88,7 @@ export default function LoginPage() {
         email: matched.email,
         role: matched.role,
       });
-      router.push("/board");
+      router.push("/dashboard");
       return;
     }
 
@@ -101,7 +101,7 @@ export default function LoginPage() {
         email: DEMO_ACCOUNT.email,
         role: DEMO_ACCOUNT.role,
       });
-      router.push("/board");
+      router.push("/dashboard");
       return;
     }
 

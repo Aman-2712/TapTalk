@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
-  ArrowUpRight,
+  ArrowRight,
   LogIn,
   LogOut,
   Menu,
@@ -14,11 +14,19 @@ import { TapTalkLogo } from "@/components/TapTalkLogo";
 import { useTapTalkStore } from "@/store/useTapTalkStore";
 import { cn } from "@/lib/utils";
 
-const NAV_LINKS = [
+const PUBLIC_NAV_LINKS = [
+  { href: "/#eye-gaze", label: "Eye-Gaze" },
+  { href: "/#handshake-bridge-heading", label: "Bridge" },
+  { href: "/#alerts", label: "Alerts" },
+  { href: "/#pricing", label: "Pricing" },
+];
+
+const APP_NAV_LINKS = [
+  { href: "/dashboard", label: "Dashboard" },
+  { href: "/board", label: "Board" },
   { href: "/studio", label: "Studio" },
   { href: "/accessibility", label: "Accessibility" },
   { href: "/analytics", label: "Analytics" },
-  { href: "/pricing", label: "Pricing" },
 ];
 
 function getInitials(name: string): string {
@@ -30,22 +38,37 @@ function getInitials(name: string): string {
 
 export function Navbar() {
   const pathname = usePathname();
+  const router = useRouter();
   const isHome = pathname === "/";
+  const isAppRoute =
+    pathname.startsWith("/dashboard") ||
+    pathname.startsWith("/board") ||
+    pathname.startsWith("/studio") ||
+    pathname.startsWith("/accessibility") ||
+    pathname.startsWith("/analytics");
+
   const user = useTapTalkStore((state) => state.user);
   const logout = useTapTalkStore((state) => state.logout);
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const [mounted, setMounted] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
-    setMounted(true);
+    setHydrated(true);
     const onScroll = () => setScrolled(window.scrollY > 24);
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  const currentUser = mounted ? user : null;
+  const currentUser = hydrated ? user : null;
+  const navLinks = isAppRoute && currentUser ? APP_NAV_LINKS : PUBLIC_NAV_LINKS;
+
+  function handleLogout() {
+    logout();
+    setMenuOpen(false);
+    router.push("/");
+  }
 
   return (
     <header
@@ -59,16 +82,20 @@ export function Navbar() {
       )}
     >
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2.5 sm:px-6 sm:py-3 lg:px-8">
-        <Link href="/" className="shrink-0" aria-label="TapTalk home">
+        <Link
+          href={isAppRoute && currentUser ? "/dashboard" : "/"}
+          className="shrink-0"
+          aria-label="TapTalk home"
+        >
           <TapTalkLogo inverted={isHome} />
         </Link>
 
-        {/* Desktop Multi-Page Navigation */}
+        {/* Desktop Nav — Strictly divided: Public sections vs App workspace */}
         <nav
           aria-label="Primary navigation"
           className="hidden items-center gap-1 lg:flex"
         >
-          {NAV_LINKS.map((link) => {
+          {navLinks.map((link) => {
             const active = pathname === link.href;
             return (
               <Link
@@ -77,12 +104,10 @@ export function Navbar() {
                 className={cn(
                   "rounded-xl px-3.5 py-2 text-sm font-bold transition whitespace-nowrap",
                   isHome
-                    ? active
-                      ? "bg-[#ECEFED] text-pine"
-                      : "text-[#ECEFED]/85 hover:bg-white/10 hover:text-[#ECEFED]"
+                    ? "text-[#ECEFED]/85 hover:bg-white/10 hover:text-[#ECEFED]"
                     : active
-                      ? "bg-pine text-cloud"
-                      : "text-pine/85 hover:bg-mint-soft/70 hover:text-pine"
+                    ? "bg-pine text-cloud"
+                    : "text-pine/85 hover:bg-mint-soft/70 hover:text-pine"
                 )}
               >
                 {link.label}
@@ -92,58 +117,65 @@ export function Navbar() {
         </nav>
 
         {/* Right Actions */}
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           {currentUser ? (
-            <div className="hidden items-center gap-1.5 sm:inline-flex">
+            <>
+              {!isAppRoute && (
+                <Link
+                  href="/dashboard"
+                  className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-mint px-4 text-xs font-extrabold text-pine transition hover:brightness-105 whitespace-nowrap sm:h-11 sm:text-sm"
+                >
+                  <span>Dashboard</span>
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              )}
               <span
                 title={`${currentUser.name} (${currentUser.role})`}
                 className={cn(
-                  "inline-flex h-10 w-10 items-center justify-center rounded-xl border text-xs font-extrabold sm:h-11 sm:w-11",
+                  "hidden h-10 w-10 items-center justify-center rounded-xl text-xs font-extrabold sm:inline-flex sm:h-11 sm:w-11",
                   isHome
-                    ? "border-[#34D399]/50 bg-[#123A30] text-[#34D399]"
-                    : "border-pine/25 bg-mint-soft text-pine"
+                    ? "bg-pine-2 text-mint"
+                    : "bg-pine text-mint"
                 )}
               >
                 {getInitials(currentUser.name)}
               </span>
               <button
                 type="button"
-                onClick={logout}
-                aria-label="Sign out"
-                title="Sign out"
+                onClick={handleLogout}
                 className={cn(
-                  "inline-flex h-10 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition whitespace-nowrap cursor-pointer sm:h-11",
+                  "hidden h-10 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition cursor-pointer sm:inline-flex sm:h-11",
                   isHome
-                    ? "border-white/15 bg-white/8 text-[#ECEFED] hover:border-mint/60 hover:bg-white/15"
+                    ? "border-white/15 bg-white/8 text-cloud hover:bg-white/15"
                     : "border-cloud-border bg-cloud-card text-pine hover:border-pine"
                 )}
               >
                 <LogOut className="h-3.5 w-3.5" />
-                <span className="hidden xl:inline">Sign out</span>
+                <span>Sign out</span>
               </button>
-            </div>
+            </>
           ) : (
-            <Link
-              href="/login"
-              className={cn(
-                "hidden h-10 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition whitespace-nowrap sm:inline-flex sm:h-11 sm:text-sm",
-                isHome
-                  ? "border-white/15 bg-white/8 text-[#ECEFED] hover:border-mint/60 hover:bg-white/15"
-                  : "border-cloud-border bg-cloud-card text-pine hover:border-pine"
-              )}
-            >
-              <LogIn className="h-3.5 w-3.5" />
-              <span>Sign In</span>
-            </Link>
+            <>
+              <Link
+                href="/login"
+                className={cn(
+                  "inline-flex h-10 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-bold transition whitespace-nowrap sm:h-11 sm:text-sm",
+                  isHome
+                    ? "border-white/20 bg-white/8 text-cloud hover:bg-white/15"
+                    : "border-cloud-border bg-cloud-card text-pine hover:border-pine"
+                )}
+              >
+                <LogIn className="h-3.5 w-3.5" />
+                <span>Sign In</span>
+              </Link>
+              <Link
+                href="/register"
+                className="inline-flex h-10 items-center gap-1 rounded-xl bg-mint px-3.5 text-xs font-extrabold text-pine transition hover:brightness-105 whitespace-nowrap sm:h-11 sm:px-4 sm:text-sm"
+              >
+                <span>Get Started</span>
+              </Link>
+            </>
           )}
-
-          <Link
-            href="/board"
-            className="inline-flex h-10 items-center gap-1 rounded-xl bg-mint px-3 text-xs font-extrabold text-pine transition hover:bg-mint-hover whitespace-nowrap sm:h-11 sm:gap-1.5 sm:px-4 sm:text-sm"
-          >
-            <span>Open Board</span>
-            <ArrowUpRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-          </Link>
 
           <button
             type="button"
@@ -174,7 +206,7 @@ export function Navbar() {
           )}
         >
           <div className="flex flex-col gap-1">
-            {NAV_LINKS.map((link) => {
+            {navLinks.map((link) => {
               const active = pathname === link.href;
               return (
                 <Link
@@ -184,89 +216,28 @@ export function Navbar() {
                   className={cn(
                     "rounded-xl px-4 py-3 text-sm font-bold transition",
                     isHome
-                      ? active
-                        ? "bg-mint text-pine"
-                        : "text-[#ECEFED] hover:bg-white/10"
+                      ? "text-[#ECEFED] hover:bg-white/10"
                       : active
-                        ? "bg-pine text-cloud"
-                        : "text-pine hover:bg-mint-soft"
+                      ? "bg-pine text-cloud"
+                      : "text-pine hover:bg-mint-soft"
                   )}
                 >
                   {link.label}
                 </Link>
               );
             })}
-            <div
-              className={cn(
-                "mt-2 border-t pt-2",
-                isHome ? "border-white/10" : "border-cloud-border"
-              )}
-            >
-              {currentUser ? (
-                <div className="flex items-center justify-between gap-2 px-2 py-1.5">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span
-                      className={cn(
-                        "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border text-xs font-extrabold",
-                        isHome
-                          ? "border-[#34D399]/50 bg-[#123A30] text-[#34D399]"
-                          : "border-pine/25 bg-mint-soft text-pine"
-                      )}
-                    >
-                      {getInitials(currentUser.name)}
-                    </span>
-                    <div className="min-w-0">
-                      <p
-                        className={cn(
-                          "truncate text-sm font-bold",
-                          isHome ? "text-[#ECEFED]" : "text-pine"
-                        )}
-                      >
-                        {currentUser.name}
-                      </p>
-                      <p
-                        className={cn(
-                          "truncate text-xs capitalize",
-                          isHome ? "text-[#ECEFED]/65" : "text-pine/65"
-                        )}
-                      >
-                        {currentUser.role}
-                      </p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      logout();
-                      setMenuOpen(false);
-                    }}
-                    className={cn(
-                      "inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition cursor-pointer",
-                      isHome
-                        ? "border-white/15 bg-white/8 text-[#ECEFED] hover:bg-white/15"
-                        : "border-cloud-border bg-cloud text-pine hover:border-pine"
-                    )}
-                  >
-                    <LogOut className="h-3.5 w-3.5" />
-                    <span>Sign out</span>
-                  </button>
-                </div>
-              ) : (
-                <Link
-                  href="/login"
-                  onClick={() => setMenuOpen(false)}
-                  className={cn(
-                    "flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-bold transition",
-                    isHome
-                      ? "text-[#34D399] hover:bg-white/10"
-                      : "text-pine hover:bg-mint-soft"
-                  )}
-                >
-                  <LogIn className="h-4 w-4" />
-                  <span>Sign In</span>
-                </Link>
-              )}
-            </div>
+            {currentUser && (
+              <button
+                type="button"
+                onClick={handleLogout}
+                className={cn(
+                  "mt-1 rounded-xl px-4 py-3 text-left text-sm font-bold transition cursor-pointer",
+                  isHome ? "text-mint hover:bg-white/10" : "text-pine hover:bg-mint-soft"
+                )}
+              >
+                Sign out ({currentUser.name})
+              </button>
+            )}
           </div>
         </nav>
       )}

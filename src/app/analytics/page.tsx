@@ -10,6 +10,7 @@ import {
   Sparkles,
   Trash2,
 } from "lucide-react";
+import { AuthGate } from "@/components/AuthGate";
 import { Navbar } from "@/components/home/Navbar";
 import { db } from "@/lib/db";
 import type { UsageLog } from "@/types/aac";
@@ -32,7 +33,7 @@ const SAMPLE_LOGS: Omit<UsageLog, "id">[] = [
   { timestamp: Date.now() - 3600_000 * 1, cardIds: ["need-help"], text: "Help", language: "en", tapsToExpress: 1, durationMs: 980, offline: true },
 ];
 
-export default function AnalyticsPage() {
+function AnalyticsContent() {
   const [logs, setLogs] = useState<UsageLog[]>([]);
   const [checked, setChecked] = useState<boolean[]>(
     WHO_CHECKLIST.map((_, i) => i < 5)
@@ -322,5 +323,13 @@ export default function AnalyticsPage() {
         </section>
       </main>
     </div>
+  );
+}
+
+export default function AnalyticsPage() {
+  return (
+    <AuthGate toolName="WHO ATA Analytics">
+      <AnalyticsContent />
+    </AuthGate>
   );
 }

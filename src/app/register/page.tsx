@@ -132,7 +132,7 @@ export default function RegisterPage() {
       email: newUser.email,
       role: newUser.role,
     });
-    router.push("/board");
+    router.push("/dashboard");
   };
 
   return (

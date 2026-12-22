@@ -9,6 +9,7 @@ import {
   SlidersHorizontal,
   Volume2,
 } from "lucide-react";
+import { AuthGate } from "@/components/AuthGate";
 import { Navbar } from "@/components/home/Navbar";
 import { useTapTalkStore } from "@/store/useTapTalkStore";
 import { isSpeechSupported, speakText } from "@/lib/speech";
@@ -24,7 +25,7 @@ const TEST_TILES = [
   { emoji: "✋", label: "Wait" },
 ];
 
-export default function AccessibilityPage() {
+function AccessibilityContent() {
   const {
     language,
     speech,
@@ -415,5 +416,13 @@ export default function AccessibilityPage() {
         </div>
       </main>
     </div>
+  );
+}
+
+export default function AccessibilityPage() {
+  return (
+    <AuthGate toolName="Accessibility & Speech Lab">
+      <AccessibilityContent />
+    </AuthGate>
   );
 }
