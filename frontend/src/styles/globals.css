@@ -1,0 +1,48 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --color-primary: #3b82f6;
+    --color-bg: #ffffff;
+    --color-text: #111827;
+  }
+  .dark {
+    --color-bg: #0f172a;
+    --color-text: #f8fafc;
+  }
+  body {
+    @apply bg-white text-gray-900 dark:bg-slate-900 dark:text-slate-100;
+    font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  }
+  /* High-contrast mode */
+  .high-contrast {
+    filter: contrast(1.5);
+  }
+}
+
+@layer components {
+  .aac-card {
+    @apply flex flex-col items-center justify-center p-3 rounded-xl border-2
+           border-gray-200 bg-white shadow-sm cursor-pointer select-none
+           hover:border-primary-500 hover:bg-blue-50
+           active:scale-95 transition-all duration-150
+           dark:bg-slate-800 dark:border-slate-600;
+  }
+  .aac-card-emergency {
+    @apply aac-card border-red-400 bg-red-50 hover:bg-red-100 dark:bg-red-950;
+  }
+  .sentence-strip {
+    @apply flex flex-wrap gap-2 min-h-16 p-3 rounded-xl bg-gray-50
+           border border-gray-200 dark:bg-slate-800 dark:border-slate-600;
+  }
+  .word-chip {
+    @apply px-3 py-1 rounded-full bg-primary-100 text-primary-700
+           text-sm font-medium cursor-pointer hover:bg-primary-200
+           dark:bg-primary-900 dark:text-primary-200;
+  }
+  .status-badge {
+    @apply inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium;
+  }
+}

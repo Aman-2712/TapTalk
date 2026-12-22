@@ -1,0 +1,11 @@
+{
+  "mappings": [
+    {"sign_ids": ["I", "WANT", "WATER"], "phrases": {"en-IN": "I want water.", "hi-IN": "मुझे पानी चाहिए।", "te-IN": "నాకు నీళ్ళు కావాలి."}},
+    {"sign_ids": ["I", "WANT", "FOOD"], "phrases": {"en-IN": "I want food.", "hi-IN": "मुझे खाना चाहिए।", "te-IN": "నాకు ఆహారం కావాలి."}},
+    {"sign_ids": ["HELP"], "phrases": {"en-IN": "Please help me.", "hi-IN": "कृपया मेरी मदद करें।", "te-IN": "దయచేసి నాకు సహాయం చేయండి."}},
+    {"sign_ids": ["PAIN"], "phrases": {"en-IN": "I am in pain.", "hi-IN": "मुझे दर्द है।", "te-IN": "నాకు నొప్పిగా ఉంది."}},
+    {"sign_ids": ["HOSPITAL"], "phrases": {"en-IN": "Take me to the hospital.", "hi-IN": "मुझे अस्पताल ले जाओ।", "te-IN": "నన్ను ఆస్పత్రికి తీసుకెళ్ళండి."}},
+    {"sign_ids": ["THANK_YOU"], "phrases": {"en-IN": "Thank you.", "hi-IN": "धन्यवाद।", "te-IN": "ధన్యవాదాలు."}},
+    {"sign_ids": ["I", "WANT", "MEDICINE"], "phrases": {"en-IN": "I need medicine.", "hi-IN": "मुझे दवाई चाहिए।", "te-IN": "నాకు మందు కావాలి."}}
+  ]
+}
