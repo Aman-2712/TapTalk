@@ -181,6 +181,46 @@ async def dispatch_caregiver_alert(
                         detail=f"Resend alert sent to {len(target_emails)} email(s)",
                     )
                 )
+            elif resp.status_code == 403 and len(target_emails) > 1:
+                # Resend onboarding@resend.dev sandbox allows only the account owner's email
+                # until a custom domain is verified — fall back cleanly to primary verified email.
+                fallback_resp = await client.post(
+                    "https://api.resend.com/emails",
+                    headers={
+                        "Authorization": f"Bearer {settings.resend_api_key}",
+                        "Content-Type": "application/json",
+                    },
+                    json={
+                        "from": settings.resend_from_email,
+                        "to": [target_emails[0]],
+                        "subject": f"🚨 TapTalk Caregiver Alert: {body.need_label}",
+                        "html": (
+                            f"<h2>TapTalk — Powered By Blink Alert</h2>"
+                            f"<p><strong>Need:</strong> {body.need_label}</p>"
+                            f"<p><strong>Message:</strong> {body.spoken_message}</p>"
+                            f"<p><strong>Trigger:</strong> {body.source}</p>"
+                            f"<p><strong>Contacts Notified:</strong> {', '.join(phones)}</p>"
+                            f"<p><strong>Configured Team Emails:</strong> {', '.join(target_emails)} "
+                            f"<em>(Verify a domain on resend.com/domains to deliver directly to external recipients)</em></p>"
+                        ),
+                    },
+                )
+                if fallback_resp.status_code in (200, 201):
+                    channels.append(
+                        ChannelStatus(
+                            channel="resend_email",
+                            status="SENT",
+                            detail=f"Sent to {target_emails[0]} (verify domain on resend.com to also email {', '.join(target_emails[1:])})",
+                        )
+                    )
+                else:
+                    channels.append(
+                        ChannelStatus(
+                            channel="resend_email",
+                            status="FAILED",
+                            detail=f"HTTP {fallback_resp.status_code}: {fallback_resp.text[:140]}",
+                        )
+                    )
             else:
                 channels.append(
                     ChannelStatus(
