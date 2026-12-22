@@ -46,9 +46,9 @@ export function TapTalkLogo({
           )}
         >
           Tap
-          <span className={inverted ? "text-mint" : "text-pine"}>
-            T<span className="text-[#FACC15]">a</span>lk
-          </span>
+          <span className="text-mint">T</span>
+          <span className="text-[#FACC15]">a</span>
+          <span className="text-mint">lk</span>
         </span>
         {showTagline && (
           <span
