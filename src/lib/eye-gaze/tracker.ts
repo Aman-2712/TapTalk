@@ -4,6 +4,7 @@ import type {
   NormalizedLandmark,
 } from "@mediapipe/tasks-vision";
 import { EYE_GAZE_CONFIG } from "@/lib/eye-gaze/config";
+import { OneEuroFilter } from "@/lib/oneEuroFilter";
 
 export interface EyeGazeSample {
   x: number;
@@ -251,6 +252,8 @@ export async function createEyeGazeTracker(): Promise<EyeGazeTracker> {
 
   let previousFace: { x: number; y: number; width: number } | undefined;
   let closed = false;
+  const xFilter = new OneEuroFilter(1.2, 0.03, 1.0);
+  const yFilter = new OneEuroFilter(1.2, 0.03, 1.0);
   return {
     detect(video, timestamp) {
       if (closed || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
@@ -259,6 +262,8 @@ export async function createEyeGazeTracker(): Promise<EyeGazeTracker> {
       const result = landmarker.detectForVideo(video, timestamp);
       const frame = estimateEyeGaze(result, timestamp, previousFace);
       if (frame.sample) {
+        frame.sample.x = xFilter.filter(frame.sample.x, timestamp);
+        frame.sample.y = yFilter.filter(frame.sample.y, timestamp);
         previousFace = {
           x: frame.sample.faceCenterX,
           y: frame.sample.faceCenterY,
@@ -266,6 +271,8 @@ export async function createEyeGazeTracker(): Promise<EyeGazeTracker> {
         };
       } else {
         previousFace = undefined;
+        xFilter.reset();
+        yFilter.reset();
       }
       return frame;
     },

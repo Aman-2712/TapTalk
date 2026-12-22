@@ -3,9 +3,18 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  HeartHandshake,
+  MessageSquare,
+  Smile,
+  Users,
+  Utensils,
+  Zap,
+} from "lucide-react";
 import { mapGazeToScreen } from "@/lib/eye-gaze/calibration";
 import { EYE_GAZE_CONFIG } from "@/lib/eye-gaze/config";
 import { useEyeGazeCamera } from "@/lib/eye-gaze/useEyeGazeCamera";
+import { OneEuroFilter } from "@/lib/oneEuroFilter";
 import { db, ensureDatabaseSeeded, getLatestValidEyeGazeProfile } from "@/lib/db";
 import { speakText } from "@/lib/speech";
 import { getLocalizedText } from "@/lib/utils";
@@ -13,6 +22,22 @@ import { useTapTalkStore } from "@/store/useTapTalkStore";
 import type { AACCard, AACCategory, EyeGazeProfile, LanguageCode } from "@/types/aac";
 
 const LANGUAGES: LanguageCode[] = ["en", "te", "hi"];
+
+const CATEGORY_ICONS = {
+  HeartHandshake,
+  Utensils,
+  Smile,
+  Users,
+  Zap,
+} as const;
+
+function CategoryIcon({ name }: { name?: string }) {
+  const Icon =
+    name && name in CATEGORY_ICONS
+      ? CATEGORY_ICONS[name as keyof typeof CATEGORY_ICONS]
+      : MessageSquare;
+  return <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />;
+}
 
 function sentenceText(cards: AACCard[], language: LanguageCode): string {
   return cards
@@ -52,6 +77,10 @@ export function LiveRoute() {
   const dwellStartRef = useRef<number | null>(null);
   const lastActivatedAtRef = useRef(Number.NEGATIVE_INFINITY);
   const activationLatchRef = useRef<string | null>(null);
+  const gazeFilterXRef = useRef<OneEuroFilter | null>(null);
+  const gazeFilterYRef = useRef<OneEuroFilter | null>(null);
+  if (!gazeFilterXRef.current) gazeFilterXRef.current = new OneEuroFilter(0.85, 0.015, 1.0);
+  if (!gazeFilterYRef.current) gazeFilterYRef.current = new OneEuroFilter(0.85, 0.015, 1.0);
 
   useEffect(() => {
     let active = true;
@@ -164,6 +193,8 @@ export function LiveRoute() {
     ) {
       dwellStartRef.current = null;
       activationLatchRef.current = null;
+      gazeFilterXRef.current?.reset();
+      gazeFilterYRef.current?.reset();
       setFocusedCardId(null);
       setDwellProgress(0);
       setGazePosition(null);
@@ -171,8 +202,10 @@ export function LiveRoute() {
     }
 
     const mapped = mapGazeToScreen(profile.mapping, sample);
-    const x = mapped.x * window.innerWidth;
-    const y = mapped.y * window.innerHeight;
+    const rawX = Math.max(0, Math.min(window.innerWidth, mapped.x * window.innerWidth));
+    const rawY = Math.max(0, Math.min(window.innerHeight, mapped.y * window.innerHeight));
+    const x = gazeFilterXRef.current!.filter(rawX, sample.timestamp);
+    const y = gazeFilterYRef.current!.filter(rawY, sample.timestamp);
     setGazePosition({ x, y });
     const bounds = gridRef.current.getBoundingClientRect();
     if (x < bounds.left || x >= bounds.right || y < bounds.top || y >= bounds.bottom) {
@@ -419,9 +452,10 @@ export function LiveRoute() {
                 key={category.id}
                 onClick={() => chooseCategory(category.id)}
                 aria-pressed={category.id === currentCategory?.id}
-                className={`min-h-11 shrink-0 rounded-xl border-2 px-4 text-sm font-extrabold ${category.id === currentCategory?.id ? "border-pine bg-pine text-cloud" : "border-pine/20 bg-white hover:bg-mint-soft"}`}
+                className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl border-2 px-4 text-sm font-extrabold ${category.id === currentCategory?.id ? "border-pine bg-pine text-cloud" : "border-pine/20 bg-white hover:bg-mint-soft"}`}
               >
-                <span aria-hidden="true">{category.icon} </span>{getLocalizedText(category.label, language)}
+                <CategoryIcon name={category.icon} />
+                <span>{getLocalizedText(category.label, language)}</span>
               </button>
             ))}
           </nav>
@@ -485,8 +519,10 @@ export function LiveRoute() {
           {gazePosition && canShowGaze && (
             <div
               aria-hidden="true"
-              className="pointer-events-none fixed z-50 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-white bg-mint shadow-[0_0_0_3px_#0B2821]"
-              style={{ left: gazePosition.x, top: gazePosition.y }}
+              className="pointer-events-none fixed left-0 top-0 z-50 h-5 w-5 rounded-full border-[3px] border-white bg-mint shadow-[0_0_0_3px_#0B2821] transition-transform duration-75 ease-out will-change-transform"
+              style={{
+                transform: `translate3d(${gazePosition.x - 10}px, ${gazePosition.y - 10}px, 0)`,
+              }}
             />
           )}
           {gazeMapped && canShowGaze && (

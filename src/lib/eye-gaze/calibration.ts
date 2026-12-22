@@ -146,34 +146,46 @@ export function fitAffineMapping(
     throw new Error("Calibration samples do not cover enough gaze positions. Reposition your face and retry.");
   }
 
-  const design = observations.map(({ input }) => [input.x, input.y, 1]);
+  // Center inputs around their mean before solving Ridge-regularized normal equations
+  // so small RGB webcam eye spans stay numerically well-conditioned without biasing the intercept.
+  const meanX = inputs.reduce((s, p) => s + p.x, 0) / inputs.length;
+  const meanY = inputs.reduce((s, p) => s + p.y, 0) / inputs.length;
+  const design = observations.map(({ input }) => [input.x - meanX, input.y - meanY, 1]);
   const normal = Array.from({ length: 3 }, (_, row) =>
     Array.from({ length: 3 }, (_, column) =>
       design.reduce((sum, values) => sum + values[row] * values[column], 0)
     )
   );
-  // Gentle Ridge damping stabilizes the affine fit when vertical gaze span is narrow on RGB webcams.
+  // Gentle Ridge damping on centered slopes prevents single-corner RGB webcam blow-ups.
   normal[0][0] += 1e-4;
   normal[1][1] += 1e-4;
-  const xCoefficients = solve3x3(
+  const xCentered = solve3x3(
     normal,
     observations.reduce(
-      (sum, { input, target }) =>
-        sum.map((value, index) => value + [input.x, input.y, 1][index] * target.x),
+      (sum, { target }, i) => sum.map((value, index) => value + design[i][index] * target.x),
       [0, 0, 0]
     )
   );
-  const yCoefficients = solve3x3(
+  const yCentered = solve3x3(
     normal,
     observations.reduce(
-      (sum, { input, target }) =>
-        sum.map((value, index) => value + [input.x, input.y, 1][index] * target.y),
+      (sum, { target }, i) => sum.map((value, index) => value + design[i][index] * target.y),
       [0, 0, 0]
     )
   );
-  if (!xCoefficients || !yCoefficients) {
+  if (!xCentered || !yCentered) {
     throw new Error("Calibration samples form a degenerate mapping. Repeat calibration.");
   }
+  const xCoefficients: [number, number, number] = [
+    xCentered[0],
+    xCentered[1],
+    xCentered[2] - xCentered[0] * meanX - xCentered[1] * meanY,
+  ];
+  const yCoefficients: [number, number, number] = [
+    yCentered[0],
+    yCentered[1],
+    yCentered[2] - yCentered[0] * meanX - yCentered[1] * meanY,
+  ];
 
   const mapping: EyeGazeAffineMapping = { x: xCoefficients, y: yCoefficients };
   for (const { input } of observations) {
