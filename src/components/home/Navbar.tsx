@@ -17,19 +17,17 @@ import { cn } from "@/lib/utils";
 const PUBLIC_NAV_LINKS = [
   { href: "/#eye-gaze", label: "Eye-Gaze" },
   { href: "/#handshake-bridge-heading", label: "Bridge" },
+  { href: "/#blink-engine", label: "BLINK Engine" },
   { href: "/#alerts", label: "Alerts" },
   { href: "/#pricing", label: "Pricing" },
 ];
 
 const APP_NAV_LINKS = [
-  { href: "/dashboard", label: "Dashboard" },
-  { href: "/board", label: "Board" },
-  { href: "/eye-gaze", label: "Eye-Gaze" },
+  { href: "/dashboard", label: "Workspace" },
+  { href: "/eye-gaze/live", label: "Live Gaze" },
+  { href: "/eye-gaze/calibrate", label: "Calibrate" },
   { href: "/alerts", label: "Alerts" },
-  { href: "/calibration", label: "Calibration" },
-  { href: "/studio", label: "Studio" },
-  { href: "/accessibility", label: "Accessibility" },
-  { href: "/analytics", label: "Analytics" },
+  { href: "/studio", label: "Phrases" },
 ];
 
 function getInitials(name: string): string {

@@ -5,6 +5,7 @@ import { HeroPlayground } from "@/components/home/HeroPlayground";
 import { EyeGazeChannel } from "@/components/home/EyeGazeChannel";
 import { HandshakeBridge } from "@/components/home/HandshakeBridge";
 import { EmergencyAlertSection } from "@/components/home/EmergencyAlertSection";
+import { BlinkArchitectureSection } from "@/components/home/BlinkArchitectureSection";
 import { PricingSection } from "@/components/home/PricingSection";
 import { TapTalkLogo } from "@/components/TapTalkLogo";
 
@@ -79,7 +80,10 @@ export default function HomePage() {
         {/* 4. Smoke White — Home-Radius Emergency Alert Network (replaces old Bento) */}
         <EmergencyAlertSection />
 
-        {/* 5. Smoke White — SaaS Pricing */}
+        {/* 5. Deep Pine — BLINK Software Architecture, Algorithms & Adaptive Workflow */}
+        <BlinkArchitectureSection />
+
+        {/* 6. Smoke White — SaaS Pricing */}
         <div className="border-t border-pine/10 bg-cloud">
           <PricingSection />
         </div>

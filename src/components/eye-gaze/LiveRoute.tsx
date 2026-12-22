@@ -13,6 +13,7 @@ import {
   MessageSquare,
   Pause,
   Play,
+  Plus,
   RefreshCw,
   Smile,
   Sparkles,
@@ -21,6 +22,7 @@ import {
   Users,
   Utensils,
   Volume2,
+  X,
   Zap,
   Trash2,
 } from "lucide-react";
@@ -181,6 +183,11 @@ export function LiveRoute() {
   const [gazePosition, setGazePosition] = useState<{ x: number; y: number } | null>(
     null
   );
+  const [showAddNeed, setShowAddNeed] = useState(false);
+  const [newNeedLabel, setNewNeedLabel] = useState("");
+  const [newNeedEmoji, setNewNeedEmoji] = useState("🫶");
+  const [newNeedPhrase, setNewNeedPhrase] = useState("");
+  const [newNeedIsAlert, setNewNeedIsAlert] = useState(true);
 
   const language = useTapTalkStore((state) => state.language);
   const speech = useTapTalkStore((state) => state.speech);
@@ -473,6 +480,28 @@ export function LiveRoute() {
     const current = useTapTalkStore.getState();
     const text = sentenceText(current.sentenceStrip, current.language);
     speakText(text, current.speech, current.language);
+  }
+
+  async function handleAddCustomNeed() {
+    const label = newNeedLabel.trim();
+    if (!label) return;
+    const newCard: AACCard = {
+      id: `custom-${Date.now()}`,
+      categoryId: selectedCategoryId === "__all__" ? "quick" : selectedCategoryId,
+      label: { en: label },
+      phrase: { en: newNeedPhrase.trim() || `I need ${label.toLowerCase()}.` },
+      emoji: newNeedEmoji.trim() || "🫶",
+      order: cards.length + 1,
+      usageCount: 0,
+      isQuickNeed: newNeedIsAlert,
+    };
+    await db.cards.put(newCard);
+    setCards((prev) => [...prev, newCard]);
+    setNewNeedLabel("");
+    setNewNeedPhrase("");
+    setNewNeedEmoji("🫶");
+    setNewNeedIsAlert(true);
+    setShowAddNeed(false);
   }
 
   function beginRecalibration() {
@@ -903,11 +932,80 @@ export function LiveRoute() {
               })}
             </nav>
 
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-mint/20 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-pine">
-              <Sparkles className="h-3 w-3 text-pine-3" />
-              {confirmMode === "blink" ? "Look → Blink to Confirm" : "Dwell Auto-Select"}
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowAddNeed((prev) => !prev)}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-mint px-3.5 py-2 text-xs font-extrabold text-pine transition hover:brightness-105"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>Add Need / Emotion</span>
+              </button>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-mint/20 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-pine">
+                <Sparkles className="h-3 w-3 text-pine-3" />
+                {confirmMode === "blink" ? "Look → Blink to Confirm" : "Dwell Auto-Select"}
+              </span>
+            </div>
           </div>
+
+          {showAddNeed && (
+            <div className="rounded-3xl border border-mint/50 bg-white p-5 shadow-sm">
+              <div className="flex items-center justify-between gap-2 pb-3">
+                <h3 className="font-display text-base font-extrabold text-pine">
+                  Add Custom Need or Emotion
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setShowAddNeed(false)}
+                  aria-label="Close form"
+                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg bg-cloud text-pine hover:bg-pine hover:text-cloud"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
+                <input
+                  type="text"
+                  value={newNeedEmoji}
+                  onChange={(e) => setNewNeedEmoji(e.target.value)}
+                  placeholder="🫶"
+                  aria-label="Emoji"
+                  className="rounded-xl border border-cloud-border bg-cloud px-3 py-2 text-center text-lg sm:col-span-2"
+                />
+                <input
+                  type="text"
+                  value={newNeedLabel}
+                  onChange={(e) => setNewNeedLabel(e.target.value)}
+                  placeholder="Label (e.g., Back Pain, Cold, Call Mom)"
+                  className="rounded-xl border border-cloud-border bg-cloud px-3.5 py-2 text-sm font-semibold text-pine sm:col-span-4"
+                />
+                <input
+                  type="text"
+                  value={newNeedPhrase}
+                  onChange={(e) => setNewNeedPhrase(e.target.value)}
+                  placeholder="Spoken phrase (optional)"
+                  className="rounded-xl border border-cloud-border bg-cloud px-3.5 py-2 text-sm text-pine sm:col-span-4"
+                />
+                <button
+                  type="button"
+                  onClick={() => void handleAddCustomNeed()}
+                  disabled={!newNeedLabel.trim()}
+                  className="cursor-pointer rounded-xl bg-pine px-4 py-2 text-xs font-extrabold text-mint disabled:opacity-40 sm:col-span-2"
+                >
+                  Save Tile
+                </button>
+              </div>
+              <label className="mt-3 inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-pine/75">
+                <input
+                  type="checkbox"
+                  checked={newNeedIsAlert}
+                  onChange={(e) => setNewNeedIsAlert(e.target.checked)}
+                  className="accent-pine"
+                />
+                Trigger emergency caregiver alarm when blinked/selected
+              </label>
+            </div>
+          )}
 
           {/* RealEye-Divided Tracking Grid */}
           <div
