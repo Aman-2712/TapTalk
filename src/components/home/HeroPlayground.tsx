@@ -1,314 +1,183 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTapTalkStore } from "@/store/useTapTalkStore";
 import { speakText, stopSpeaking } from "@/lib/speech";
-import type { LanguageCode } from "@/types/aac";
+import { cn } from "@/lib/utils";
 
-const SAMPLE_PHRASE: Record<LanguageCode, string> = {
-  en: "Hey, can you help me?",
-  te: "దయచేసి నాకు సహాయం చేయండి.",
-  hi: "कृपया मेरी मदद करें।",
-};
+const AMBIENT_PHRASES = [
+  "Hey, can you help me?",
+  "I need some water please.",
+  "Please wait a moment.",
+  "Thank you so much.",
+];
 
-interface Particle {
-  // Normalized anchor across the 7 harmonic voice-wave columns or ambient cloud
-  x: number;
-  y: number;
-  baseX: number;
-  baseY: number;
-  vx: number;
-  vy: number;
-  size: number;
-  alpha: number;
-  col: number;
-  phase: number;
-  isAmbient: boolean;
-  tint: "white" | "silver" | "mist";
-}
-
-// 7 sculpted harmonic column envelopes (matches the iconic voice-wave silhouette)
-const COLUMN_HEIGHTS = [0.22, 0.52, 0.96, 0.62, 0.78, 0.48, 0.22];
-
-function createParticles(): Particle[] {
-  const particles: Particle[] = [];
-
-  // Structured small particles forming the 7 shimmering vertical soundwave columns
-  COLUMN_HEIGHTS.forEach((env, colIdx) => {
-    const colX = (colIdx - 3) * 0.132;
-    const count = Math.round(28 + env * 58);
-
-    for (let i = 0; i < count; i++) {
-      // Cluster tightly near center of each vertical bar with soft radial scatter
-      const u = (Math.random() - 0.5) * 2;
-      const spreadX = (Math.random() - 0.5) * 0.056 * (0.55 + env * 0.5);
-      const shapedY = Math.sign(u) * Math.pow(Math.abs(u), 0.78) * env * 0.42;
-
-      const r = Math.random();
-      const tint: Particle["tint"] =
-        r > 0.65 ? "white" : r > 0.2 ? "silver" : "mist";
-
-      particles.push({
-        x: colX + spreadX,
-        y: shapedY,
-        baseX: colX + spreadX,
-        baseY: shapedY,
-        vx: 0,
-        vy: 0,
-        size: 0.9 + Math.random() * 2.15,
-        alpha: 0.35 + Math.random() * 0.65,
-        col: colIdx,
-        phase: Math.random() * Math.PI * 2,
-        isAmbient: false,
-        tint,
-      });
-    }
-  });
-
-  // Fine drifting ambient silver dust orbiting the wave
-  for (let i = 0; i < 85; i++) {
-    const angle = Math.random() * Math.PI * 2;
-    const radiusX = 0.22 + Math.random() * 0.34;
-    const radiusY = 0.14 + Math.random() * 0.36;
-    const bx = Math.cos(angle) * radiusX;
-    const by = Math.sin(angle) * radiusY;
-
-    particles.push({
-      x: bx,
-      y: by,
-      baseX: bx,
-      baseY: by,
-      vx: 0,
-      vy: 0,
-      size: 0.65 + Math.random() * 1.35,
-      alpha: 0.14 + Math.random() * 0.34,
-      col: -1,
-      phase: Math.random() * Math.PI * 2,
-      isAmbient: true,
-      tint: Math.random() > 0.35 ? "silver" : "mist",
-    });
-  }
-
-  return particles;
-}
+// 7 tall, spacious layered silver bars filling the hero canvas
+const WAVE_BARS = [
+  { height: 28, ghostHeight: 68, delay: 0.0, activeDelay: 0.0 },
+  { height: 76, ghostHeight: 152, delay: 0.28, activeDelay: 0.08 },
+  { height: 158, ghostHeight: 248, delay: 0.52, activeDelay: 0.16 },
+  { height: 92, ghostHeight: 184, delay: 0.18, activeDelay: 0.05 },
+  { height: 118, ghostHeight: 212, delay: 0.64, activeDelay: 0.2 },
+  { height: 72, ghostHeight: 148, delay: 0.36, activeDelay: 0.12 },
+  { height: 28, ghostHeight: 64, delay: 0.12, activeDelay: 0.04 },
+];
 
 export function HeroPlayground() {
   const { language, speech } = useTapTalkStore();
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const speakingRef = useRef(false);
-  const pointerRef = useRef<{ x: number; y: number; active: boolean }>({
-    x: 0,
-    y: 0,
-    active: false,
-  });
+  const [phraseIdx, setPhraseIdx] = useState(0);
   const [speaking, setSpeaking] = useState(false);
+  const [revealedCount, setRevealedCount] = useState(3);
+  const wordTimerRef = useRef<number | null>(null);
 
+  const currentPhrase = AMBIENT_PHRASES[phraseIdx];
+  const words = useMemo(() => currentPhrase.split(/\s+/), [currentPhrase]);
+
+  function clearWordTimer() {
+    if (wordTimerRef.current) {
+      window.clearInterval(wordTimerRef.current);
+      wordTimerRef.current = null;
+    }
+  }
+
+  // Gentle ambient word-by-word reveal loop matching the reference visual
   useEffect(() => {
-    speakingRef.current = speaking;
-  }, [speaking]);
-
-  useEffect(() => {
-    return () => {
-      stopSpeaking();
-    };
-  }, []);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    const prefersReduced =
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-    const particles = createParticles();
-
-    let rafId = 0;
-    let width = 560;
-    let height = 400;
-    let energy = 0;
-
-    const resize = () => {
-      const rect = canvas.getBoundingClientRect();
-      width = Math.max(260, rect.width);
-      height = Math.max(240, rect.height);
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.round(width * dpr);
-      canvas.height = Math.round(height * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    };
-
-    resize();
-    const ro = new ResizeObserver(resize);
-    ro.observe(canvas);
-
-    const draw = (now: number) => {
-      const t = now * 0.001;
-      const targetEnergy = speakingRef.current ? 1 : 0;
-      energy += (targetEnergy - energy) * 0.08;
-
-      ctx.clearRect(0, 0, width, height);
-
-      const cx = width * 0.5;
-      const cy = height * 0.5;
-      const scaleX = Math.min(width * 0.92, 540);
-      const scaleY = Math.min(height * 0.88, 390);
-
-      // Soft ambient silver core bloom behind particles
-      const glowRadius = Math.min(width, height) * (0.36 + energy * 0.08);
-      const glow = ctx.createRadialGradient(cx, cy, 4, cx, cy, glowRadius);
-      glow.addColorStop(0, `rgba(226, 232, 240, ${0.13 + energy * 0.12})`);
-      glow.addColorStop(0.55, `rgba(148, 163, 184, ${0.05 + energy * 0.05})`);
-      glow.addColorStop(1, "rgba(6, 24, 20, 0)");
-      ctx.fillStyle = glow;
-      ctx.beginPath();
-      ctx.arc(cx, cy, glowRadius, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Precompute smooth harmonic pulse per column
-      const colScale = COLUMN_HEIGHTS.map((_, i) => {
-        const speed = prefersReduced ? 0 : 1.7 + energy * 4.4;
-        const waveA = Math.sin(t * speed + i * 0.92);
-        const waveB = Math.cos(t * (speed * 0.68) - i * 1.15);
-        return 0.72 + (0.28 + energy * 0.42) * (0.55 * waveA + 0.45 * waveB);
-      });
-
-      const pointer = pointerRef.current;
-
-      for (let i = 0; i < particles.length; i++) {
-        const p = particles[i];
-
-        let targetX = p.baseX;
-        let targetY = p.baseY;
-
-        if (!prefersReduced) {
-          if (p.isAmbient) {
-            const driftSpeed = 0.25 + energy * 0.55;
-            targetX =
-              p.baseX + Math.cos(t * driftSpeed + p.phase) * (0.025 + energy * 0.03);
-            targetY =
-              p.baseY + Math.sin(t * driftSpeed * 1.2 + p.phase) * (0.025 + energy * 0.035);
-          } else {
-            const amp = colScale[p.col] ?? 1;
-            const jitter = 0.008 + energy * 0.02;
-            targetX =
-              p.baseX + Math.sin(t * (2.1 + energy * 3.8) + p.phase) * jitter;
-            targetY =
-              p.baseY * amp +
-              Math.cos(t * (1.8 + energy * 4.2) + p.phase) * (0.007 + energy * 0.015);
-          }
-        }
-
-        // Gentle spring return
-        p.vx += (targetX - p.x) * 0.09;
-        p.vy += (targetY - p.y) * 0.09;
-
-        // Soft pointer repulsion/ripple
-        if (pointer.active && !prefersReduced) {
-          const px = cx + p.x * scaleX;
-          const py = cy + p.y * scaleY;
-          const dx = px - pointer.x;
-          const dy = py - pointer.y;
-          const dist = Math.hypot(dx, dy);
-          if (dist < 110 && dist > 1) {
-            const force = ((110 - dist) / 110) * 0.014;
-            p.vx += (dx / dist) * force;
-            p.vy += (dy / dist) * force;
-          }
-        }
-
-        p.vx *= 0.82;
-        p.vy *= 0.82;
-        p.x += p.vx;
-        p.y += p.vy;
-
-        const screenX = cx + p.x * scaleX;
-        const screenY = cy + p.y * scaleY;
-
-        // Depth shimmer
-        const shimmer = prefersReduced
-          ? 1
-          : 0.72 + 0.28 * Math.sin(t * (2.4 + energy * 3.6) + p.phase);
-        const alpha = Math.min(1, p.alpha * shimmer * (0.88 + energy * 0.22));
-        const radius = p.size * (1 + energy * 0.22);
-
-        const color =
-          p.tint === "white"
-            ? `rgba(248, 250, 252, ${alpha})`
-            : p.tint === "silver"
-            ? `rgba(203, 213, 225, ${alpha})`
-            : `rgba(148, 163, 184, ${alpha * 0.85})`;
-
-        ctx.fillStyle = color;
-        ctx.beginPath();
-        ctx.arc(screenX, screenY, radius, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Crisp micro-halo on brightest silver particles
-        if (!p.isAmbient && p.size > 2.05) {
-          ctx.fillStyle = `rgba(241, 245, 249, ${alpha * (0.16 + energy * 0.14)})`;
-          ctx.beginPath();
-          ctx.arc(screenX, screenY, radius * 2.5, 0, Math.PI * 2);
-          ctx.fill();
-        }
+    if (speaking) return;
+    setRevealedCount(1);
+    const total = words.length;
+    let step = 1;
+    const timer = window.setInterval(() => {
+      step += 1;
+      if (step <= total + 2) {
+        setRevealedCount(Math.min(step, total));
+      } else {
+        setPhraseIdx((prev) => (prev + 1) % AMBIENT_PHRASES.length);
       }
+    }, 820);
+    return () => window.clearInterval(timer);
+  }, [phraseIdx, speaking, words.length]);
 
-      rafId = window.requestAnimationFrame(draw);
-    };
-
-    rafId = window.requestAnimationFrame(draw);
-
+  useEffect(() => {
     return () => {
-      window.cancelAnimationFrame(rafId);
-      ro.disconnect();
+      clearWordTimer();
+      stopSpeaking();
     };
   }, []);
 
   function handleToggleSpeak() {
     if (speaking) {
+      clearWordTimer();
       stopSpeaking();
       setSpeaking(false);
       return;
     }
+
+    clearWordTimer();
     setSpeaking(true);
-    speakText(SAMPLE_PHRASE[language], speech, language, () =>
-      setSpeaking(false)
-    );
+    setRevealedCount(1);
+
+    const msPerWord = Math.max(220, Math.round(420 / speech.rate));
+    let step = 1;
+    wordTimerRef.current = window.setInterval(() => {
+      step += 1;
+      if (step <= words.length) {
+        setRevealedCount(step);
+      } else {
+        clearWordTimer();
+      }
+    }, msPerWord);
+
+    speakText(currentPhrase, speech, language, () => {
+      clearWordTimer();
+      setSpeaking(false);
+    });
   }
 
   return (
-    <div
+    <button
       id="try-live"
-      className="relative flex w-full items-center justify-center"
+      type="button"
+      onClick={handleToggleSpeak}
+      aria-label={
+        speaking
+          ? `Stop speaking: ${currentPhrase}`
+          : `Tap to hear TapTalk speak: ${currentPhrase}`
+      }
+      className="group relative flex min-h-[360px] w-full flex-col items-center justify-center gap-10 bg-transparent px-4 py-10 text-center focus-visible:outline-mint cursor-pointer sm:min-h-[430px]"
     >
-      <button
-        type="button"
-        onClick={handleToggleSpeak}
-        aria-label={
-          speaking
-            ? "Stop TapTalk live voice preview"
-            : "Tap to play TapTalk live voice preview"
-        }
-        title={speaking ? "Click to stop" : "Click to hear TapTalk speak"}
-        className="group relative h-[320px] w-full max-w-[560px] cursor-pointer rounded-3xl bg-transparent focus-visible:outline-2 focus-visible:outline-mint sm:h-[380px] lg:h-[420px]"
-        onPointerMove={(e) => {
-          const rect = e.currentTarget.getBoundingClientRect();
-          pointerRef.current = {
-            x: e.clientX - rect.left,
-            y: e.clientY - rect.top,
-            active: true,
-          };
-        }}
-        onPointerLeave={() => {
-          pointerRef.current.active = false;
-        }}
+      {/* Layered Moving Silver Waveform spanning full open space */}
+      <div
+        className="relative flex h-[240px] w-full items-center justify-center sm:h-[280px]"
+        aria-hidden="true"
       >
-        <canvas
-          ref={canvasRef}
-          className="h-full w-full block"
-          aria-hidden="true"
+        <div
+          className={cn(
+            "pointer-events-none absolute h-64 w-96 max-w-full rounded-full blur-3xl transition-opacity duration-500",
+            speaking
+              ? "opacity-50"
+              : "opacity-28 group-hover:opacity-40"
+          )}
+          style={{
+            background:
+              "radial-gradient(circle, rgba(226,232,240,0.65) 0%, rgba(148,163,184,0.16) 55%, transparent 100%)",
+          }}
         />
-      </button>
-    </div>
+
+        <div className="relative flex items-center justify-center gap-4 sm:gap-7">
+          {WAVE_BARS.map((bar, idx) => (
+            <div
+              key={idx}
+              className="relative flex h-[256px] w-6 items-center justify-center sm:w-8"
+            >
+              <span
+                className={cn(
+                  "silver-wave-ghost absolute w-6 rounded-full sm:w-8",
+                  speaking && "is-speaking"
+                )}
+                style={{
+                  height: `${bar.ghostHeight}px`,
+                  animationDelay: `${speaking ? bar.activeDelay : bar.delay}s`,
+                }}
+              />
+              <span
+                className={cn(
+                  "silver-wave-bar relative w-6 rounded-full sm:w-8",
+                  speaking && "is-speaking"
+                )}
+                style={{
+                  height: `${bar.height}px`,
+                  animationDelay: `${speaking ? bar.activeDelay : bar.delay}s`,
+                }}
+              />
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Pure word-by-word silver caption (zero extra controls) */}
+      <p
+        className="min-h-[48px] max-w-xl text-2xl font-medium tracking-tight sm:text-4xl"
+        aria-live="polite"
+      >
+        {words.map((word, idx) => {
+          const isLit = idx < revealedCount;
+          const isNext = idx === revealedCount;
+          return (
+            <span
+              key={`${phraseIdx}-${word}-${idx}`}
+              className={cn(
+                "mr-2.5 inline-block transition-all duration-500 last:mr-0",
+                isLit &&
+                  "text-cloud drop-shadow-[0_0_16px_rgba(226,232,240,0.5)]",
+                isNext && "text-cloud/45",
+                !isLit && !isNext && "text-cloud/15"
+              )}
+            >
+              {word}
+            </span>
+          );
+        })}
+      </p>
+    </button>
   );
 }
