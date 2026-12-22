@@ -339,7 +339,7 @@ export default function HomePage() {
       <footer className="border-t border-cloud/15 bg-pine text-cloud">
         <div className="mx-auto flex max-w-7xl flex-col justify-between gap-6 px-4 py-10 sm:px-6 md:flex-row md:items-center lg:px-8">
           <div className="space-y-2">
-            <TapTalkLogo inverted />
+            <TapTalkLogo inverted showTagline />
             <p className="text-xs text-cloud/70">
               PS-HEALTH-04 • Affordable Assistive Communication Tool for Speech
               Disabilities
