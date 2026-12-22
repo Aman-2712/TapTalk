@@ -61,6 +61,9 @@ export function AlertDispatchOverlay({
   const [channelStatuses, setChannelStatuses] = useState<AlertChannelStatus[]>(
     []
   );
+  const [soundMode, setSoundMode] = useState<AlertChimePattern>(
+    alert?.chimePattern ?? "taptalk-signature"
+  );
 
   const stopAlert = useCallback(
     (how: "shake" | "respond" | "manual") => {
@@ -85,6 +88,7 @@ export function AlertDispatchOverlay({
     setRingCount(1);
     setCountdown(repeatSeconds);
     setCalmedBy(null);
+    setSoundMode(alert.chimePattern);
 
     playAlertChime(alert.chimePattern);
     triggerHaptic([200, 80, 200, 80, 200]);
@@ -115,7 +119,7 @@ export function AlertDispatchOverlay({
         if (prev <= 1) {
           setRingCount((r) => {
             const nextRing = r + 1;
-            playAlertChime(alert.chimePattern);
+            playAlertChime(soundMode);
             triggerHaptic([200, 80, 200, 80, 200]);
             sendDemoBrowserNotification(
               `🚨 Repeat Alert #${nextRing}: ${alert.needLabel}`,
@@ -131,7 +135,7 @@ export function AlertDispatchOverlay({
     }, 1000);
 
     return () => window.clearInterval(timer);
-  }, [alert, calmedBy, contacts.length, repeatSeconds]);
+  }, [alert, calmedBy, contacts.length, repeatSeconds, soundMode]);
 
   // Real phone accelerometer Shake-to-Stop + Space/Esc quick stop
   useEffect(() => {
@@ -217,7 +221,33 @@ export function AlertDispatchOverlay({
                 </span>
               </div>
 
-              <div className="inline-flex rounded-xl bg-pine p-0.5 text-[11px] font-extrabold">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex rounded-xl bg-pine p-0.5 text-[10px] font-extrabold">
+                  {(
+                    [
+                      { id: "taptalk-signature", label: "TapTalk Tone" },
+                      { id: "emergency", label: "SOS Siren" },
+                      { id: "urgent", label: "Care Chime" },
+                    ] as const
+                  ).map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => {
+                        setSoundMode(s.id);
+                        playAlertChime(s.id);
+                      }}
+                      className={`rounded-lg px-2 py-1 transition cursor-pointer ${
+                        soundMode === s.id
+                          ? "bg-mint text-pine"
+                          : "text-cloud/70 hover:text-cloud"
+                      }`}
+                    >
+                      {s.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="inline-flex rounded-xl bg-pine p-0.5 text-[11px] font-extrabold">
                 {([5, 10] as const).map((sec) => (
                   <button
                     key={sec}
@@ -235,6 +265,7 @@ export function AlertDispatchOverlay({
                     {sec}s
                   </button>
                 ))}
+                </div>
               </div>
             </div>
 

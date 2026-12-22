@@ -1,4 +1,4 @@
-export type AlertChimePattern = "soft" | "urgent" | "emergency";
+export type AlertChimePattern = "soft" | "urgent" | "emergency" | "taptalk-signature";
 
 export const MAX_EMERGENCY_CONTACTS = 6;
 export const DEFAULT_REPEAT_SECONDS = 5;
@@ -37,10 +37,10 @@ export function stopAlertChime(): void {
 }
 
 /**
- * Plays a distinct, unmistakable offline Web Audio API alarm/notification chime
- * using a single reused AudioContext (zero browser context exhaustion or leaks).
+ * Plays a distinct, unmistakable offline Web Audio API TapTalk alarm signature
+ * so caregivers immediately recognize TapTalk alerts vs ordinary phone sounds.
  */
-export function playAlertChime(pattern: AlertChimePattern = "urgent"): void {
+export function playAlertChime(pattern: AlertChimePattern = "taptalk-signature"): void {
   const ctx = getAudioContext();
   if (!ctx) return;
 
@@ -70,6 +70,14 @@ export function playAlertChime(pattern: AlertChimePattern = "urgent"): void {
         dur: 0.26,
         gain: 0.44,
         wave: "sawtooth",
+      },
+      "taptalk-signature": {
+        // Unmistakable TapTalk double-tap bell + rising beacon chime
+        notes: [659.25, 659.25, 987.77, 1318.51, 987.77, 1318.51],
+        step: 0.14,
+        dur: 0.22,
+        gain: 0.42,
+        wave: "triangle",
       },
     };
     const cfg = patterns[pattern];
