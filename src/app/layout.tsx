@@ -15,7 +15,7 @@ import { SwRegister } from "@/components/SwRegister";
 import { SmoothScroll } from "@/components/SmoothScroll";
 
 export const metadata: Metadata = {
-  title: "TapTalk — Assistive Communication Platform",
+  title: "TapTalk — Powered by Blink",
   description:
     "Affordable, offline-first assistive communication (AAC) SaaS platform for speech and communication disabilities (PS-HEALTH-04).",
   manifest: "/manifest.json",

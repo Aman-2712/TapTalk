@@ -31,14 +31,14 @@ export function HandshakeBridge() {
       aria-labelledby="handshake-bridge-heading"
       className="relative overflow-x-clip bg-pine text-cloud"
     >
-      {/* Subtle bottom fade into next section */}
+      {/* Smooth fade from #061814 into Smoke White (#ECEFED) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-b from-transparent to-pine-1/35"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-gradient-to-b from-transparent via-[#061814]/55 to-[#ECEFED]"
       />
 
       {/* Full-bleed 2-col layout: handshake visual starts flush at left viewport edge (x=0) */}
-      <div className="w-full py-20 lg:py-28">
+      <div className="w-full py-20 pb-36 lg:py-28 lg:pb-44">
         <div className="grid w-full grid-cols-1 items-center gap-12 lg:grid-cols-12 lg:gap-0">
           {/* Left: Enlarged Seamless Halftone Handshake Diagram — flush to left edge */}
           <div className="relative lg:col-span-6">

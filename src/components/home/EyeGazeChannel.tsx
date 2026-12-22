@@ -412,8 +412,8 @@ export function EyeGazeChannel() {
             </div>
           </div>
 
-          {/* STAGE 2 (Center): Centered Optical Camera Sensor with clean inline vector beams */}
-          <div className="relative flex flex-col items-center justify-center lg:col-span-3">
+          {/* STAGE 2 (Center): Centered Optical Camera Sensor — exact horizontal axis with Eye */}
+          <div className="relative flex flex-col items-center justify-center lg:col-span-3 lg:pt-6">
             <div className="relative flex w-full items-center justify-center">
               <span
                 aria-hidden="true"
@@ -454,7 +454,7 @@ export function EyeGazeChannel() {
               />
             </div>
 
-            <div className="mt-4 text-center font-mono">
+            <div className="mt-4 text-center font-mono lg:absolute lg:top-[calc(50%+68px)] lg:mt-0">
               <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-cloud/55">
                 02 // Blink Camera Sensor
               </p>
