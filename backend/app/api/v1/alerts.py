@@ -157,23 +157,16 @@ async def dispatch_caregiver_alert(
     if settings.gmail_user and settings.gmail_app_password and target_emails:
         def _send_gmail() -> None:
             msg = EmailMessage()
-            msg["Subject"] = f"🚨 TapTalk Caregiver Alert: {body.need_label}"
-            msg["From"] = f"TapTalk Alerts <{settings.gmail_user}>"
+            msg["Subject"] = f"TapTalk Blink Alert: {body.need_label}"
+            msg["From"] = settings.gmail_user
             msg["To"] = ", ".join(target_emails)
             msg.set_content(
-                f"TapTalk — Powered By Blink Alert\n\n"
+                f"TapTalk — Powered By Blink Emergency Alert\n\n"
                 f"Need: {body.need_label}\n"
                 f"Message: {body.spoken_message}\n"
                 f"Trigger: {body.source}\n"
-                f"Contacts Notified: {', '.join(phones)}\n"
-            )
-            msg.add_alternative(
-                f"<h2>TapTalk — Powered By Blink Alert</h2>"
-                f"<p><strong>Need:</strong> {body.need_label}</p>"
-                f"<p><strong>Message:</strong> {body.spoken_message}</p>"
-                f"<p><strong>Trigger:</strong> {body.source}</p>"
-                f"<p><strong>Contacts Notified:</strong> {', '.join(phones)}</p>",
-                subtype="html",
+                f"Emergency Contacts: {', '.join(phones)}\n\n"
+                f"Please respond immediately or open TapTalk to acknowledge."
             )
             with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=10) as server:
                 server.login(settings.gmail_user, settings.gmail_app_password.replace(" ", ""))
