@@ -60,7 +60,7 @@ const MEDIAN_WINDOW = 5;
 const BLINK_SCORE_THRESHOLD = 0.48;
 const INTENTIONAL_BLINK_MIN_MS = 220;
 const INTENTIONAL_BLINK_MAX_MS = 1600;
-const POINTER_FRAME_INTERVAL_MS = 50; // Calm ~20 FPS visual pointer update
+const POINTER_SPEED_PX_PER_SEC = 240; // Strictly constant-velocity visual pointer (no speed fluctuations)
 const LOCK_GRACE_MS = 750;
 
 const CATEGORY_ICONS = {
@@ -260,9 +260,9 @@ export function LiveRoute() {
   const gazeFilterXRef = useRef<OneEuroFilter | null>(null);
   const gazeFilterYRef = useRef<OneEuroFilter | null>(null);
   if (!gazeFilterXRef.current)
-    gazeFilterXRef.current = new OneEuroFilter(0.3, 0.003, 1.0);
+    gazeFilterXRef.current = new OneEuroFilter(0.25, 0, 1.0);
   if (!gazeFilterYRef.current)
-    gazeFilterYRef.current = new OneEuroFilter(0.3, 0.003, 1.0);
+    gazeFilterYRef.current = new OneEuroFilter(0.25, 0, 1.0);
 
   useEffect(() => {
     try {
@@ -352,27 +352,35 @@ export function LiveRoute() {
     []
   );
 
-  // Throttled ~20 FPS calm pointer interpolation loop (reduces jitter & visual speed)
+  // Smooth constant-velocity pointer loop (zero speed fluctuations or sudden jumps)
   useEffect(() => {
     let rafId = 0;
     let curr: { x: number; y: number } | null = null;
-    let lastFrameAt = 0;
+    let lastTime = 0;
     const step = (now: number) => {
-      if (now - lastFrameAt >= POINTER_FRAME_INTERVAL_MS) {
-        lastFrameAt = now;
-        const target = cursorTargetRef.current;
-        const el = cursorDomRef.current;
-        if (target && el) {
-          if (!curr) {
-            curr = { ...target };
-          } else {
-            curr.x += (target.x - curr.x) * 0.16;
-            curr.y += (target.y - curr.y) * 0.16;
-          }
-          el.style.transform = `translate3d(${curr.x - 12}px, ${curr.y - 12}px, 0)`;
+      const dt = lastTime === 0 ? 0.016 : Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      const target = cursorTargetRef.current;
+      const el = cursorDomRef.current;
+      if (target && el) {
+        if (!curr) {
+          curr = { ...target };
         } else {
-          curr = null;
+          const dx = target.x - curr.x;
+          const dy = target.y - curr.y;
+          const dist = Math.hypot(dx, dy);
+          const maxStep = POINTER_SPEED_PX_PER_SEC * dt;
+          if (dist <= maxStep || dist < 0.5) {
+            curr.x = target.x;
+            curr.y = target.y;
+          } else {
+            curr.x += (dx / dist) * maxStep;
+            curr.y += (dy / dist) * maxStep;
+          }
         }
+        el.style.transform = `translate3d(${curr.x - 12}px, ${curr.y - 12}px, 0)`;
+      } else {
+        curr = null;
       }
       rafId = window.requestAnimationFrame(step);
     };
@@ -553,19 +561,6 @@ export function LiveRoute() {
         setDwellProgress(0);
       }
       return;
-    }
-
-    // Gentle magnetic snap (35%) toward the locked cell center for calm RealEye-style lock
-    if (button) {
-      const rect = button.getBoundingClientRect();
-      const cx = rect.left + rect.width / 2;
-      const cy = rect.top + rect.height / 2;
-      const snapped = {
-        x: x * 0.65 + cx * 0.35,
-        y: y * 0.65 + cy * 0.35,
-      };
-      setGazePosition(snapped);
-      cursorTargetRef.current = snapped;
     }
 
     lastLockedCardRef.current = card.id;
