@@ -1,4 +1,4 @@
-const CACHE_NAME = "taptalk-shell-v43";
+const CACHE_NAME = "taptalk-shell-v44";
 const APP_SHELL = [
   "/",
   "/dashboard",
@@ -54,7 +54,8 @@ self.addEventListener("fetch", (event) => {
 
   const isHtmlOrScript =
     event.request.mode === "navigate" ||
-    url.pathname.startsWith("/_next/static/");
+    url.pathname.startsWith("/_next/static/") ||
+    url.searchParams.has("_rsc");
 
   if (isHtmlOrScript) {
     // Network-first so code updates take effect immediately, falling back to cache offline.
