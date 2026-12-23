@@ -55,10 +55,13 @@ import type {
 
 const LANGUAGES: LanguageCode[] = ["en", "te", "hi"];
 const REPEAT_STORAGE_KEY = "taptalk-alert-repeat";
-const DEADZONE_PX = 18;
+const DEADZONE_PX = 24;
 const MEDIAN_WINDOW = 5;
-const BLINK_SCORE_THRESHOLD = 0.34;
-const LOCK_GRACE_MS = 650;
+const BLINK_SCORE_THRESHOLD = 0.48;
+const INTENTIONAL_BLINK_MIN_MS = 220;
+const INTENTIONAL_BLINK_MAX_MS = 1600;
+const POINTER_FRAME_INTERVAL_MS = 50; // Calm ~20 FPS visual pointer update
+const LOCK_GRACE_MS = 750;
 
 const CATEGORY_ICONS = {
   HeartHandshake,
@@ -144,7 +147,7 @@ function isSelectedEyeBlinking(
   mode: TrackingEyeMode,
   baselineOpenRatio: number
 ): boolean {
-  const adaptiveRatioCut = Math.max(0.045, baselineOpenRatio * 0.5);
+  const adaptiveRatioCut = Math.max(0.035, baselineOpenRatio * 0.42);
   const leftBlink =
     sample.leftBlinkScore > BLINK_SCORE_THRESHOLD ||
     (sample.leftX !== null && sample.leftOpenRatio < adaptiveRatioCut);
@@ -243,7 +246,9 @@ export function LiveRoute() {
   const sentence = sentenceText(sentenceStrip, language);
 
   const dwellStartRef = useRef<number | null>(null);
-  const wasBlinkingRef = useRef<boolean>(false);
+  const blinkStartedAtRef = useRef<number | null>(null);
+  const blinkTargetCardIdRef = useRef<string | null>(null);
+  const blinkFiredForClosureRef = useRef<boolean>(false);
   const lastActivatedAtRef = useRef(Number.NEGATIVE_INFINITY);
   const activationLatchRef = useRef<string | null>(null);
   const lastLockedCardRef = useRef<string | null>(null);
@@ -255,9 +260,9 @@ export function LiveRoute() {
   const gazeFilterXRef = useRef<OneEuroFilter | null>(null);
   const gazeFilterYRef = useRef<OneEuroFilter | null>(null);
   if (!gazeFilterXRef.current)
-    gazeFilterXRef.current = new OneEuroFilter(0.38, 0.004, 1.0);
+    gazeFilterXRef.current = new OneEuroFilter(0.3, 0.003, 1.0);
   if (!gazeFilterYRef.current)
-    gazeFilterYRef.current = new OneEuroFilter(0.38, 0.004, 1.0);
+    gazeFilterYRef.current = new OneEuroFilter(0.3, 0.003, 1.0);
 
   useEffect(() => {
     try {
@@ -351,23 +356,27 @@ export function LiveRoute() {
     []
   );
 
-  // RealEye-grade 60fps spring/lerp interpolation loop for ultra-smooth cursor glide
+  // Throttled ~20 FPS calm pointer interpolation loop (reduces jitter & visual speed)
   useEffect(() => {
     let rafId = 0;
     let curr: { x: number; y: number } | null = null;
-    const step = () => {
-      const target = cursorTargetRef.current;
-      const el = cursorDomRef.current;
-      if (target && el) {
-        if (!curr) {
-          curr = { ...target };
+    let lastFrameAt = 0;
+    const step = (now: number) => {
+      if (now - lastFrameAt >= POINTER_FRAME_INTERVAL_MS) {
+        lastFrameAt = now;
+        const target = cursorTargetRef.current;
+        const el = cursorDomRef.current;
+        if (target && el) {
+          if (!curr) {
+            curr = { ...target };
+          } else {
+            curr.x += (target.x - curr.x) * 0.16;
+            curr.y += (target.y - curr.y) * 0.16;
+          }
+          el.style.transform = `translate3d(${curr.x - 12}px, ${curr.y - 12}px, 0)`;
         } else {
-          curr.x += (target.x - curr.x) * 0.22;
-          curr.y += (target.y - curr.y) * 0.22;
+          curr = null;
         }
-        el.style.transform = `translate3d(${curr.x - 12}px, ${curr.y - 12}px, 0)`;
-      } else {
-        curr = null;
       }
       rafId = window.requestAnimationFrame(step);
     };
@@ -393,7 +402,9 @@ export function LiveRoute() {
       !gridRef.current
     ) {
       dwellStartRef.current = null;
-      wasBlinkingRef.current = false;
+      blinkStartedAtRef.current = null;
+      blinkTargetCardIdRef.current = null;
+      blinkFiredForClosureRef.current = false;
       setBlinkDetected(false);
       setFocusedCardId(null);
       setDwellProgress(0);
@@ -401,7 +412,7 @@ export function LiveRoute() {
       return;
     }
 
-    // 1. Update rolling open-eye baseline & edge-triggered neural blendshape blink detection
+    // 1. Update rolling open-eye baseline & sustained intentional blink detection (>= 220ms)
     const openCandidate = Math.max(sample.leftOpenRatio, sample.rightOpenRatio);
     if (
       openCandidate > 0.07 &&
@@ -417,31 +428,40 @@ export function LiveRoute() {
       eyeMode,
       baselineOpenRef.current
     );
+    const now = performance.now();
     if (blinkingNow) {
-      const risingEdge = !wasBlinkingRef.current;
-      wasBlinkingRef.current = true;
-      setBlinkDetected(true);
+      if (blinkStartedAtRef.current === null) {
+        // Capture the focused tile right at blink onset before eyelid closure shifts iris
+        blinkStartedAtRef.current = now;
+        blinkFiredForClosureRef.current = false;
+        blinkTargetCardIdRef.current =
+          now - lastLockedAtRef.current < 2500 ? lastLockedCardRef.current : null;
+      }
+      const blinkHeldMs = now - blinkStartedAtRef.current;
+      const isIntentional =
+        blinkHeldMs >= INTENTIONAL_BLINK_MIN_MS &&
+        blinkHeldMs <= INTENTIONAL_BLINK_MAX_MS;
+      setBlinkDetected(isIntentional);
 
-      // Fire immediately on rising blink edge for locked tile (with refractory cooldown)
-      const lockedId =
-        performance.now() - lastLockedAtRef.current < 2500
-          ? lastLockedCardRef.current
-          : null;
+      const lockedId = blinkTargetCardIdRef.current;
       if (
         confirmMode === "blink" &&
-        risingEdge &&
+        isIntentional &&
+        !blinkFiredForClosureRef.current &&
         lockedId &&
-        performance.now() - lastActivatedAtRef.current >
-          EYE_GAZE_CONFIG.dwellCooldownMs
+        now - lastActivatedAtRef.current > EYE_GAZE_CONFIG.dwellCooldownMs
       ) {
         const lockedCard = visibleCards.find((c) => c.id === lockedId);
         if (lockedCard) {
+          blinkFiredForClosureRef.current = true;
           activateCard(lockedCard, getModeLabel(eyeMode));
         }
       }
       return;
     } else {
-      wasBlinkingRef.current = false;
+      blinkStartedAtRef.current = null;
+      blinkTargetCardIdRef.current = null;
+      blinkFiredForClosureRef.current = false;
       setBlinkDetected(false);
     }
 
@@ -478,8 +498,8 @@ export function LiveRoute() {
       const gridBounds = gridRef.current.getBoundingClientRect();
       const relX = Math.max(0, Math.min(1, (normX - 0.12) / 0.76));
       const relY = Math.max(0, Math.min(1, (normY - 0.12) / 0.76));
-      rawX = gridBounds.left + 16 + relX * Math.max(100, gridBounds.width - 32);
-      rawY = gridBounds.top + 16 + relY * Math.max(100, gridBounds.height - 32);
+      rawX = gridBounds.left + 28 + relX * Math.max(100, gridBounds.width - 56);
+      rawY = gridBounds.top + 28 + relY * Math.max(100, gridBounds.height - 56);
     }
 
     // 3. 5-frame sliding median + One-Euro + 22px micro-saccade deadzone
