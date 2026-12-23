@@ -6,7 +6,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-import cv2
+try:
+    import cv2  # type: ignore[import-untyped]
+except ImportError:
+    cv2 = None  # type: ignore[assignment]
 import numpy as np
 
 from app.core.logging_config import get_logger

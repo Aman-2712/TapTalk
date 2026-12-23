@@ -8,7 +8,10 @@ from __future__ import annotations
 import base64
 from dataclasses import dataclass
 
-import cv2
+try:
+    import cv2  # type: ignore[import-untyped]
+except ImportError:
+    cv2 = None  # type: ignore[assignment]
 import numpy as np
 
 from app.core.config import get_settings

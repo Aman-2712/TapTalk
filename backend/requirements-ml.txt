@@ -1,3 +1,5 @@
-# Optional local PyTorch dependencies for custom trained .pt weights
+# Optional local CV & PyTorch dependencies (browser handles MediaPipe WASM on-device)
+opencv-python-headless>=4.9.0.80
+mediapipe==0.10.14
 torch>=2.3.0
 torchvision>=0.18.0

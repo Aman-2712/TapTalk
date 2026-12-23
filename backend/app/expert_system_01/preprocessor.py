@@ -3,7 +3,10 @@ ES-01 Frame preprocessing: resize, normalise, and convert colour space.
 """
 from __future__ import annotations
 
-import cv2
+try:
+    import cv2  # type: ignore[import-untyped]
+except ImportError:
+    cv2 = None  # type: ignore[assignment]
 import numpy as np
 
 TARGET_SIZE = (224, 224)

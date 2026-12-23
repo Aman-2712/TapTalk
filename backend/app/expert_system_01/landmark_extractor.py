@@ -7,7 +7,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-import cv2
+try:
+    import cv2  # type: ignore[import-untyped]
+except ImportError:
+    cv2 = None  # type: ignore[assignment]
 import numpy as np
 
 from app.core.logging_config import get_logger
@@ -19,10 +22,10 @@ try:
     _mp_hands = mp.solutions.hands
     _mp_pose  = mp.solutions.pose
     _mp_face  = mp.solutions.face_mesh
-    MEDIAPIPE_AVAILABLE = True
-except ImportError:
+    MEDIAPIPE_AVAILABLE = cv2 is not None
+except (ImportError, AttributeError):
     MEDIAPIPE_AVAILABLE = False
-    logger.error("mediapipe_not_installed", message="MediaPipe unavailable — landmark extraction disabled.")
+    logger.warning("mediapipe_unavailable", message="MediaPipe unavailable — server landmark extraction disabled (browser WASM active).")
 
 
 @dataclass
