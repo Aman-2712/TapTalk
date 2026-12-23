@@ -335,23 +335,19 @@ export function LiveRoute() {
       dwellStartRef.current = null;
       setDwellProgress(1);
 
-      const isEmergency = card.id === "need-help" || card.id === "need-pain";
-      const labelEn = card.label.en.toLowerCase();
-      const isEssentialNeed =
-        isEmergency ||
-        card.isQuickNeed ||
-        ["water", "hungry", "food", "medicine", "restroom", "doctor", "tired", "milk", "tea"].some(
-          (k) => labelEn.includes(k)
-        );
-      if (isEssentialNeed) {
-        setAlertTrigger({
-          needLabel: getLocalizedText(card.label, current.language),
-          spokenMessage: phrase,
-          chimePattern: isEmergency ? "emergency" : "urgent",
-          source: triggerLabel,
-          triggeredAt: Date.now(),
-        });
-      }
+      const isEmergency =
+        card.id === "need-help" ||
+        card.id === "need-pain" ||
+        card.label.en.toLowerCase().includes("help") ||
+        card.label.en.toLowerCase().includes("pain") ||
+        card.label.en.toLowerCase().includes("doctor");
+      setAlertTrigger({
+        needLabel: getLocalizedText(card.label, current.language),
+        spokenMessage: phrase,
+        chimePattern: isEmergency ? "emergency" : "urgent",
+        source: triggerLabel,
+        triggeredAt: Date.now(),
+      });
     },
     []
   );
@@ -493,13 +489,17 @@ export function LiveRoute() {
         : 0;
       const normX = mapped.x + headCompX + driftOffset.dx;
       const normY = mapped.y + headCompY + driftOffset.dy;
-      // Map calibrated gaze [0.12 .. 0.88] directly onto the active right-hand grid bounds
-      // so zero gaze space is wasted on the left camera sidebar!
+      // Map calibrated gaze [0.12 .. 0.88] onto the visible viewport intersection of the grid
+      // so every core tile and custom added sub-grid tile can be hit-tested reliably.
       const gridBounds = gridRef.current.getBoundingClientRect();
+      const minX = Math.max(8, gridBounds.left + 28);
+      const maxX = Math.min(window.innerWidth - 8, gridBounds.right - 28);
+      const minY = Math.max(8, gridBounds.top + 28);
+      const maxY = Math.min(window.innerHeight - 8, gridBounds.bottom - 28);
       const relX = Math.max(0, Math.min(1, (normX - 0.12) / 0.76));
       const relY = Math.max(0, Math.min(1, (normY - 0.12) / 0.76));
-      rawX = gridBounds.left + 28 + relX * Math.max(100, gridBounds.width - 56);
-      rawY = gridBounds.top + 28 + relY * Math.max(100, gridBounds.height - 56);
+      rawX = minX + relX * Math.max(40, maxX - minX);
+      rawY = minY + relY * Math.max(40, maxY - minY);
     }
 
     // 3. 5-frame sliding median + One-Euro + 22px micro-saccade deadzone
