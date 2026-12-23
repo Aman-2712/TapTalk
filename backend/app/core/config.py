@@ -95,7 +95,11 @@ class Settings(BaseSettings):
 
     @property
     def cors_origins_list(self) -> list[str]:
-        return [o.strip() for o in self.cors_origins.split(",")]
+        origins = [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+        for required in ("http://localhost:3000", "https://tap-talk-jet.vercel.app"):
+            if required not in origins:
+                origins.append(required)
+        return origins
 
     @field_validator("ai_cost_policy")
     @classmethod
