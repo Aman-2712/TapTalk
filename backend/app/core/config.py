@@ -80,7 +80,9 @@ class Settings(BaseSettings):
     # ── CORS ──────────────────────────────────────────────────
     cors_origins: str = "http://localhost:3000"
 
-    # ── Real Caregiver Alerts (Resend Email + Fast2SMS / Twilio SMS) ──
+    # ── Real Caregiver Alerts (Gmail SMTP + Resend + SMS) ──
+    gmail_user: str = ""
+    gmail_app_password: str = ""
     resend_api_key: str = ""
     resend_from_email: str = "TapTalk Alerts <onboarding@resend.dev>"
     caregiver_alert_emails: str = ""

@@ -1,7 +1,10 @@
 """Real caregiver alert dispatch API (Resend Email + Fast2SMS / Twilio SMS + Audit Log)."""
 from __future__ import annotations
 
+import asyncio
+import smtplib
 import uuid
+from email.message import EmailMessage
 import httpx
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
@@ -144,13 +147,53 @@ async def dispatch_caregiver_alert(
             )
         )
 
-    # 2. Resend Email Alert Dispatch
+    # 2A. Gmail SMTP Dispatch (delivers directly to ALL caregiver emails with zero sandbox limit)
     target_emails = list(
         dict.fromkeys(
             [e.strip() for e in body.emails if e.strip()]
             + [e.strip() for e in settings.caregiver_alert_emails.split(",") if e.strip()]
         )
     )
+    if settings.gmail_user and settings.gmail_app_password and target_emails:
+        def _send_gmail() -> None:
+            msg = EmailMessage()
+            msg["Subject"] = f"🚨 TapTalk Caregiver Alert: {body.need_label}"
+            msg["From"] = f"TapTalk Alerts <{settings.gmail_user}>"
+            msg["To"] = ", ".join(target_emails)
+            msg.set_content(
+                f"TapTalk — Powered By Blink Alert\n\n"
+                f"Need: {body.need_label}\n"
+                f"Message: {body.spoken_message}\n"
+                f"Trigger: {body.source}\n"
+                f"Contacts Notified: {', '.join(phones)}\n"
+            )
+            msg.add_alternative(
+                f"<h2>TapTalk — Powered By Blink Alert</h2>"
+                f"<p><strong>Need:</strong> {body.need_label}</p>"
+                f"<p><strong>Message:</strong> {body.spoken_message}</p>"
+                f"<p><strong>Trigger:</strong> {body.source}</p>"
+                f"<p><strong>Contacts Notified:</strong> {', '.join(phones)}</p>",
+                subtype="html",
+            )
+            with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=10) as server:
+                server.login(settings.gmail_user, settings.gmail_app_password.replace(" ", ""))
+                server.send_message(msg)
+
+        try:
+            await asyncio.to_thread(_send_gmail)
+            channels.append(
+                ChannelStatus(
+                    channel="gmail_smtp",
+                    status="SENT",
+                    detail=f"Sent directly to all {len(target_emails)} emails: {', '.join(target_emails)}",
+                )
+            )
+        except Exception as exc:
+            channels.append(
+                ChannelStatus(channel="gmail_smtp", status="FAILED", detail=str(exc))
+            )
+
+    # 2B. Resend Email Alert Dispatch
     if settings.resend_api_key and target_emails:
         try:
             async with httpx.AsyncClient(timeout=8.0) as client:
