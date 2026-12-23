@@ -27,61 +27,149 @@ import {
   triggerHaptic,
 } from "@/lib/alertEngine";
 import { speakText, stopSpeaking } from "@/lib/speech";
-import { cn } from "@/lib/utils";
+import { cn, getLocalizedText } from "@/lib/utils";
 import { useTapTalkStore } from "@/store/useTapTalkStore";
+import type { LanguageCode, LocalizedText } from "@/types/aac";
 
 /* -------------------------------------------------------------------------- */
 /* Shared Constants & Types                                                   */
 /* -------------------------------------------------------------------------- */
 
-const BINOCULAR_TILES = [
-  { id: "water", label: "Water", phrase: "I need a glass of water please." },
-  { id: "pain", label: "Pain Relief", phrase: "I am experiencing pain. Please check on me." },
-  { id: "pillow", label: "Adjust Pillow", phrase: "Could you please adjust my pillow?" },
-  { id: "nurse", label: "Call Nurse", phrase: "Please call the nurse right away." },
-] as const;
+const SIM_LANGUAGES: { code: LanguageCode; label: string; native: string }[] = [
+  { code: "en", label: "EN", native: "English" },
+  { code: "te", label: "TE", native: "తెలుగు" },
+  { code: "hi", label: "HI", native: "हिन्दी" },
+  { code: "ta", label: "TA", native: "தமிழ்" },
+  { code: "es", label: "ES", native: "Español" },
+];
 
-const HEAD_POSE_QUADRANTS = [
+const BINOCULAR_TILES: readonly {
+  id: string;
+  label: LocalizedText;
+  phrase: LocalizedText;
+}[] = [
+  {
+    id: "water",
+    label: { en: "Water", te: "నీరు", hi: "पानी", ta: "தண்ணீர்", es: "Agua" },
+    phrase: {
+      en: "I need a glass of water please.",
+      te: "నాకు ఒక గ్లాసు నీరు కావాలి.",
+      hi: "मुझे कृपया एक गिलास पानी चाहिए।",
+      ta: "எனக்கு ஒரு கிளாஸ் தண்ணீர் வேண்டும்.",
+      es: "Necesito un vaso de agua por favor.",
+    },
+  },
+  {
+    id: "pain",
+    label: { en: "Pain Relief", te: "నొప్పి నివారణ", hi: "दर्द राहत", ta: "வலி நிவாரணம்", es: "Alivio del Dolor" },
+    phrase: {
+      en: "I am experiencing pain. Please check on me.",
+      te: "నాకు నొప్పిగా ఉంది. దయచేసి చూడండి.",
+      hi: "मुझे दर्द हो रहा है। कृपया मुझे देखें।",
+      ta: "எனக்கு வலிக்கிறது. தயவுசெய்து கவனிக்கவும்.",
+      es: "Tengo dolor. Por favor revísame.",
+    },
+  },
+  {
+    id: "pillow",
+    label: { en: "Adjust Pillow", te: "దిండు సరిచేయండి", hi: "तकिया ठीक करें", ta: "தலையணை சரி செய்", es: "Ajustar Almohada" },
+    phrase: {
+      en: "Could you please adjust my pillow?",
+      te: "దయచేసి నా దిండును సరిచేస్తారా?",
+      hi: "क्या आप कृपया मेरा तकिया ठीक कर देंगे?",
+      ta: "தயவுசெய்து என் தலையணையை சரி செய்யுங்கள்.",
+      es: "¿Podrías ajustar mi almohada por favor?",
+    },
+  },
+  {
+    id: "nurse",
+    label: { en: "Call Nurse", te: "నర్సును పిలవండి", hi: "नर्स को बुलाएं", ta: "நர்ஸை அழைக்கவும்", es: "Llamar Enfermera" },
+    phrase: {
+      en: "Please call the nurse right away.",
+      te: "దయచేసి వెంటనే నర్సును పిలవండి.",
+      hi: "कृपया तुरंत नर्स को बुलाएं।",
+      ta: "தயவுசெய்து உடனே நர்ஸை அழைக்கவும்.",
+      es: "Por favor llama a la enfermera ahora.",
+    },
+  },
+];
+
+const HEAD_POSE_QUADRANTS: readonly {
+  id: string;
+  direction: string;
+  label: LocalizedText;
+  phrase: LocalizedText;
+  yaw: number;
+  pitch: number;
+}[] = [
   {
     id: "top",
     direction: "Up",
-    label: "Pain",
-    phrase: "I am in pain. Please help.",
+    label: { en: "Pain", te: "నొప్పి", hi: "दर्द", ta: "வலி", es: "Dolor" },
+    phrase: {
+      en: "I am in pain. Please help.",
+      te: "నాకు నొప్పిగా ఉంది. దయచేసి సహాయం చేయండి.",
+      hi: "मुझे दर्द है। कृपया मदद करें।",
+      ta: "எனக்கு வலிக்கிறது. தயவுசெய்து உதவுங்கள்.",
+      es: "Tengo dolor. Por favor ayuda.",
+    },
     yaw: 0,
     pitch: -14,
   },
   {
     id: "right",
     direction: "Right",
-    label: "Water",
-    phrase: "I would like some water.",
+    label: { en: "Water", te: "నీరు", hi: "पानी", ta: "தண்ணீர்", es: "Agua" },
+    phrase: {
+      en: "I would like some water.",
+      te: "నాకు కొంచెం నీరు కావాలి.",
+      hi: "मुझे थोड़ा पानी चाहिए।",
+      ta: "எனக்கு கொஞ்சம் தண்ணீர் வேண்டும்.",
+      es: "Me gustaría un poco de agua.",
+    },
     yaw: 16,
     pitch: 0,
   },
   {
     id: "bottom",
     direction: "Down",
-    label: "Rest",
-    phrase: "I want to rest now.",
+    label: { en: "Rest", te: "విశ్రాంతి", hi: "आराम", ta: "ஓய்வு", es: "Descanso" },
+    phrase: {
+      en: "I want to rest now.",
+      te: "నేను ఇప్పుడు విశ్రాంతి తీసుకోవాలి.",
+      hi: "मैं अब आराम करना चाहता हूँ।",
+      ta: "நான் இப்போது ஓய்வெடுக்க விரும்புகிறேன்.",
+      es: "Quiero descansar ahora.",
+    },
     yaw: 0,
     pitch: 14,
   },
   {
     id: "left",
     direction: "Left",
-    label: "Call Family",
-    phrase: "Please call my family.",
+    label: { en: "Call Family", te: "కుటుంబాన్ని పిలవండి", hi: "परिवार को बुलाएं", ta: "குடும்பத்தை அழை", es: "Llamar Familia" },
+    phrase: {
+      en: "Please call my family.",
+      te: "దయచేసి మా కుటుంబానికి కాల్ చేయండి.",
+      hi: "कृपया मेरे परिवार को कॉल करें।",
+      ta: "தயவுசெய்து என் குடும்பத்தை அழைக்கவும்.",
+      es: "Por favor llama a mi familia.",
+    },
     yaw: -16,
     pitch: 0,
   },
-] as const;
+];
 
-const BLIND_OPTIONS = [
-  { id: "water", number: 1, label: "Water" },
-  { id: "food", number: 2, label: "Food" },
-  { id: "medicine", number: 3, label: "Medicine" },
-  { id: "help", number: 4, label: "Help" },
-] as const;
+const BLIND_OPTIONS: readonly {
+  id: string;
+  number: number;
+  label: LocalizedText;
+}[] = [
+  { id: "water", number: 1, label: { en: "Water", te: "నీరు", hi: "पानी", ta: "தண்ணீர்", es: "Agua" } },
+  { id: "food", number: 2, label: { en: "Food", te: "ఆహారం", hi: "खाना", ta: "உணவு", es: "Comida" } },
+  { id: "medicine", number: 3, label: { en: "Medicine", te: "మందులు", hi: "दवाई", ta: "மருந்து", es: "Medicina" } },
+  { id: "help", number: 4, label: { en: "Help", te: "సహాయం", hi: "मदद", ta: "உதவி", es: "Ayuda" } },
+];
 
 const BLIND_COUNTDOWN_SECONDS = 4;
 
@@ -91,8 +179,10 @@ const BLIND_COUNTDOWN_SECONDS = 4;
 
 function BinocularSimulation({
   onSpeak,
+  language,
 }: {
   onSpeak: (text: string, onEnd?: () => void) => void;
+  language: LanguageCode;
 }) {
   const [running, setRunning] = useState(false);
   const [focusIdx, setFocusIdx] = useState(0);
@@ -130,11 +220,12 @@ function BinocularSimulation({
       setLeftEar(0.91);
       setRightEar(0.9);
       const tile = BINOCULAR_TILES[focusIdxRef.current];
-      setLastSpoken(tile.phrase);
+      const spoken = getLocalizedText(tile.phrase, language);
+      setLastSpoken(spoken);
       playAlertChime("soft");
-      onSpeak(tile.phrase);
+      onSpeak(spoken);
     }
-  }, [onSpeak]);
+  }, [language, onSpeak]);
 
   useEffect(() => {
     if (!running) return;
@@ -166,9 +257,10 @@ function BinocularSimulation({
     setLeftEar(0.12);
     setRightEar(0.12);
     const tile = BINOCULAR_TILES[idx];
-    setLastSpoken(tile.phrase);
+    const spoken = getLocalizedText(tile.phrase, language);
+    setLastSpoken(spoken);
     playAlertChime("soft");
-    onSpeak(tile.phrase);
+    onSpeak(spoken);
     window.setTimeout(() => {
       setLeftEar(0.92);
       setRightEar(0.91);
@@ -257,7 +349,9 @@ function BinocularSimulation({
                     className={cn("h-4 w-4", confirmed ? "text-mint" : "text-pine/40")}
                   />
                 </div>
-                <p className="mt-3 font-display text-lg font-extrabold">{tile.label}</p>
+                <p className="mt-3 font-display text-lg font-extrabold">
+                  {getLocalizedText(tile.label, language)}
+                </p>
                 <p
                   className={cn(
                     "mt-1 text-xs",
@@ -560,8 +654,10 @@ function SingleEyeSquintSimulation({
 
 function DualEyeHeadPoseSimulation({
   onSpeak,
+  language,
 }: {
   onSpeak: (text: string, onEnd?: () => void) => void;
+  language: LanguageCode;
 }) {
   const [running, setRunning] = useState(false);
   const [activeIdx, setActiveIdx] = useState<number | null>(null);
@@ -573,14 +669,15 @@ function DualEyeHeadPoseSimulation({
   const steerToQuadrant = useCallback(
     (idx: number) => {
       const q = HEAD_POSE_QUADRANTS[idx];
+      const spoken = getLocalizedText(q.phrase, language);
       setActiveIdx(idx);
       setYaw(q.yaw);
       setPitch(q.pitch);
-      setLastSpoken(q.phrase);
+      setLastSpoken(spoken);
       playAlertChime("soft");
-      onSpeak(q.phrase);
+      onSpeak(spoken);
     },
-    [onSpeak]
+    [language, onSpeak]
   );
 
   const performStep = useCallback(() => {
@@ -682,7 +779,9 @@ function DualEyeHeadPoseSimulation({
                 >
                   Tilt {q.direction}
                 </span>
-                <p className="mt-3 font-display text-lg font-extrabold">{q.label}</p>
+                <p className="mt-3 font-display text-lg font-extrabold">
+                  {getLocalizedText(q.label, language)}
+                </p>
                 <span
                   className={cn(
                     "mt-2 font-mono text-[10px]",
@@ -743,8 +842,10 @@ function DualEyeHeadPoseSimulation({
 
 function BlindTimeToSpeechSimulation({
   onSpeak,
+  language,
 }: {
   onSpeak: (text: string, onEnd?: () => void) => void;
+  language: LanguageCode;
 }) {
   const [running, setRunning] = useState(false);
   const [optionIdx, setOptionIdx] = useState(0);
@@ -765,22 +866,24 @@ function BlindTimeToSpeechSimulation({
   const announceOption = useCallback(
     (idx: number) => {
       const opt = BLIND_OPTIONS[idx];
+      const optLabel = getLocalizedText(opt.label, language);
       onSpeak(
-        `Option ${opt.number}: ${opt.label}. Tap, blink, or press Space within 4 seconds to select`
+        `Option ${opt.number}: ${optLabel}. Tap, blink, or press Space within 4 seconds to select`
       );
     },
-    [onSpeak]
+    [language, onSpeak]
   );
 
   const confirmCurrentOption = useCallback(() => {
     if (!running || confirmedOption) return;
     const opt = BLIND_OPTIONS[optionIdx];
+    const optLabel = getLocalizedText(opt.label, language);
     setRunning(false);
-    setConfirmedOption(opt.label);
+    setConfirmedOption(optLabel);
     setCaregiverReply(null);
 
-    const requestMsg = `${opt.label} requested. Notifying caregivers`;
-    const replyMsg = `Caregiver Maya is coming with ${opt.label}`;
+    const requestMsg = `${optLabel} requested. Notifying caregivers`;
+    const replyMsg = `Caregiver Maya is coming with ${optLabel}`;
 
     let replied = false;
     const deliverReply = () => {
@@ -797,7 +900,7 @@ function BlindTimeToSpeechSimulation({
     onSpeak(requestMsg, deliverReply);
     // Fallback if browser speechSynthesis is muted or unavailable
     replyTimeoutRef.current = window.setTimeout(deliverReply, 2400);
-  }, [clearReplyTimeout, confirmedOption, onSpeak, optionIdx, running]);
+  }, [clearReplyTimeout, confirmedOption, language, onSpeak, optionIdx, running]);
 
   useEffect(() => {
     if (!running || confirmedOption) return;
@@ -930,8 +1033,9 @@ function BlindTimeToSpeechSimulation({
         <div className="space-y-4 lg:col-span-7">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {BLIND_OPTIONS.map((opt, idx) => {
+              const optLabel = getLocalizedText(opt.label, language);
               const isActive = optionIdx === idx && !confirmedOption;
-              const isConfirmed = confirmedOption === opt.label;
+              const isConfirmed = confirmedOption === optLabel;
               return (
                 <div
                   key={opt.id}
@@ -947,7 +1051,7 @@ function BlindTimeToSpeechSimulation({
                   <p className="font-mono text-[10px] font-bold uppercase">
                     Option {opt.number}
                   </p>
-                  <p className="mt-1 font-display text-lg font-extrabold">{opt.label}</p>
+                  <p className="mt-1 font-display text-lg font-extrabold">{optLabel}</p>
                 </div>
               );
             })}
@@ -966,7 +1070,7 @@ function BlindTimeToSpeechSimulation({
           >
             <EyeOff className="h-4 w-4" />
             <span>
-              Tap, Blink, or Press Space to Select &ldquo;{activeOpt.label}&rdquo; (
+              Tap, Blink, or Press Space to Select &ldquo;{getLocalizedText(activeOpt.label, language)}&rdquo; (
               {secondsLeft}s)
             </span>
           </button>
@@ -994,7 +1098,7 @@ function BlindTimeToSpeechSimulation({
           <div className="space-y-2 rounded-xl bg-pine-1 p-3.5 text-xs">
             <p className="text-cloud/80">
               <strong className="text-mint">Prompt:</strong> Option {activeOpt.number}:{" "}
-              {activeOpt.label}. Tap, blink, or press Space within 4 seconds to select.
+              {getLocalizedText(activeOpt.label, language)}. Tap, blink, or press Space within 4 seconds to select.
             </p>
             {confirmedOption && (
               <p className="flex items-center gap-1.5 text-mint">
@@ -1274,6 +1378,7 @@ function NightCareDistressSimulation({
 function SimulationsHubContent() {
   const speech = useTapTalkStore((s) => s.speech);
   const language = useTapTalkStore((s) => s.language);
+  const setLanguage = useTapTalkStore((s) => s.setLanguage);
 
   const handleSpeak = useCallback(
     (text: string, onEnd?: () => void) => {
@@ -1318,25 +1423,50 @@ function SimulationsHubContent() {
               </p>
             </div>
 
-            <button
-              type="button"
-              onClick={() => {
-                stopSpeaking();
-                stopAlertChime();
-              }}
-              className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-xl border border-cloud/15 bg-pine-1 px-4 text-xs font-bold text-cloud transition hover:border-mint hover:text-mint"
-            >
-              <VolumeX className="h-4 w-4 text-mint" />
-              <span>Mute All Audio</span>
-            </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <div
+                  role="group"
+                  aria-label="Simulation speech language"
+                  className="inline-flex h-11 items-center gap-1 rounded-xl border border-cloud/15 bg-pine-1 p-1"
+                >
+                  {SIM_LANGUAGES.map((lang) => (
+                    <button
+                      key={lang.code}
+                      type="button"
+                      onClick={() => setLanguage(lang.code)}
+                      title={lang.native}
+                      className={cn(
+                        "cursor-pointer rounded-lg px-2.5 py-1.5 font-mono text-[11px] font-extrabold transition",
+                        language === lang.code
+                          ? "bg-mint text-pine"
+                          : "text-cloud/75 hover:text-cloud"
+                      )}
+                    >
+                      {lang.label}
+                    </button>
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    stopSpeaking();
+                    stopAlertChime();
+                  }}
+                  className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-xl border border-cloud/15 bg-pine-1 px-4 text-xs font-bold text-cloud transition hover:border-mint hover:text-mint"
+                >
+                  <VolumeX className="h-4 w-4 text-mint" />
+                  <span>Mute All Audio</span>
+                </button>
+              </div>
           </div>
         </section>
 
         <div className="space-y-7">
-          <BinocularSimulation onSpeak={handleSpeak} />
+          <BinocularSimulation onSpeak={handleSpeak} language={language} />
           <SingleEyeSquintSimulation onSpeak={handleSpeak} />
-          <DualEyeHeadPoseSimulation onSpeak={handleSpeak} />
-          <BlindTimeToSpeechSimulation onSpeak={handleSpeak} />
+          <DualEyeHeadPoseSimulation onSpeak={handleSpeak} language={language} />
+          <BlindTimeToSpeechSimulation onSpeak={handleSpeak} language={language} />
           <NightCareDistressSimulation onSpeak={handleSpeak} />
         </div>
       </main>

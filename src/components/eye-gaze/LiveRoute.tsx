@@ -53,7 +53,7 @@ import type {
   LanguageCode,
 } from "@/types/aac";
 
-const LANGUAGES: LanguageCode[] = ["en", "te", "hi"];
+const LANGUAGES: LanguageCode[] = ["en", "te", "hi", "ta", "es"];
 const REPEAT_STORAGE_KEY = "taptalk-alert-repeat";
 const DEADZONE_PX = 24;
 const MEDIAN_WINDOW = 5;

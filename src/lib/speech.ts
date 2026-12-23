@@ -4,6 +4,8 @@ const LANG_LOCALE_MAP: Record<LanguageCode, string> = {
   en: "en-IN",
   te: "te-IN",
   hi: "hi-IN",
+  ta: "ta-IN",
+  es: "es-ES",
 };
 
 export function isSpeechSupported(): boolean {

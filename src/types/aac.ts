@@ -1,4 +1,4 @@
-export type LanguageCode = "en" | "te" | "hi";
+export type LanguageCode = "en" | "te" | "hi" | "ta" | "es";
 
 export type GridSize = 2 | 3 | 4 | 5 | 6;
 
@@ -10,6 +10,8 @@ export interface LocalizedText {
   en: string;
   te?: string;
   hi?: string;
+  ta?: string;
+  es?: string;
 }
 
 export interface AACCategory {
