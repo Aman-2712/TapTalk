@@ -79,6 +79,13 @@ const CORE_SPACES = [
     icon: Lock,
     badge: "Personal",
   },
+  {
+    href: "/simulations",
+    title: "Simulations",
+    desc: "Interactive simulations for Blind Time-to-Speech, Squint, Head-Pose & Caregiver Alerts.",
+    icon: Cpu,
+    badge: "Lab",
+  },
 ];
 
 function DashboardContent() {
@@ -316,8 +323,8 @@ function DashboardContent() {
           </div>
         </section>
 
-        {/* 4 Simple Core Spaces */}
-        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {/* Core Spaces */}
+        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
           {CORE_SPACES.map((item) => {
             const Icon = item.icon;
             return (

@@ -28,6 +28,7 @@ const APP_NAV_LINKS = [
   { href: "/eye-gaze/calibrate", label: "Calibrate" },
   { href: "/alerts", label: "Alerts" },
   { href: "/studio", label: "Phrases" },
+  { href: "/simulations", label: "Simulations" },
 ];
 
 function getInitials(name: string): string {
@@ -48,6 +49,7 @@ export function Navbar() {
     pathname.startsWith("/alerts") ||
     pathname.startsWith("/calibration") ||
     pathname.startsWith("/studio") ||
+    pathname.startsWith("/simulations") ||
     pathname.startsWith("/accessibility") ||
     pathname.startsWith("/analytics");
 
