@@ -101,30 +101,40 @@ function BinocularSimulation({
   const [rightEar, setRightEar] = useState(0.91);
   const [lastSpoken, setLastSpoken] = useState<string | null>(null);
   const stepCountRef = useRef(0);
+  const focusIdxRef = useRef(0);
+  const phaseRef = useRef<"idle" | "gaze" | "blink" | "spoken">("idle");
 
   const performStep = useCallback(() => {
     const step = stepCountRef.current % 3;
     stepCountRef.current += 1;
 
     if (step === 0) {
-      setFocusIdx((prev) => (phase === "idle" ? 0 : (prev + 1) % BINOCULAR_TILES.length));
+      const nextIdx =
+        phaseRef.current === "idle"
+          ? 0
+          : (focusIdxRef.current + 1) % BINOCULAR_TILES.length;
+      focusIdxRef.current = nextIdx;
+      phaseRef.current = "gaze";
+      setFocusIdx(nextIdx);
       setPhase("gaze");
       setLeftEar(0.93);
       setRightEar(0.92);
     } else if (step === 1) {
+      phaseRef.current = "blink";
       setPhase("blink");
       setLeftEar(0.11);
       setRightEar(0.12);
     } else {
+      phaseRef.current = "spoken";
       setPhase("spoken");
       setLeftEar(0.91);
       setRightEar(0.9);
-      const tile = BINOCULAR_TILES[focusIdx];
+      const tile = BINOCULAR_TILES[focusIdxRef.current];
       setLastSpoken(tile.phrase);
       playAlertChime("soft");
       onSpeak(tile.phrase);
     }
-  }, [focusIdx, onSpeak, phase]);
+  }, [onSpeak]);
 
   useEffect(() => {
     if (!running) return;
@@ -137,6 +147,8 @@ function BinocularSimulation({
   function handleReset() {
     setRunning(false);
     stepCountRef.current = 0;
+    focusIdxRef.current = 0;
+    phaseRef.current = "idle";
     setFocusIdx(0);
     setPhase("idle");
     setLeftEar(0.92);
@@ -147,6 +159,8 @@ function BinocularSimulation({
   }
 
   function handleTileBlink(idx: number) {
+    focusIdxRef.current = idx;
+    phaseRef.current = "spoken";
     setFocusIdx(idx);
     setPhase("spoken");
     setLeftEar(0.12);
@@ -738,6 +752,8 @@ function BlindTimeToSpeechSimulation({
   const [confirmedOption, setConfirmedOption] = useState<string | null>(null);
   const [caregiverReply, setCaregiverReply] = useState<string | null>(null);
   const replyTimeoutRef = useRef<number | null>(null);
+  const optionIdxRef = useRef(0);
+  const secondsLeftRef = useRef(BLIND_COUNTDOWN_SECONDS);
 
   const clearReplyTimeout = useCallback(() => {
     if (replyTimeoutRef.current !== null) {
@@ -786,18 +802,21 @@ function BlindTimeToSpeechSimulation({
   useEffect(() => {
     if (!running || confirmedOption) return;
     const id = window.setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          const nextIdx = (optionIdx + 1) % BLIND_OPTIONS.length;
-          setOptionIdx(nextIdx);
-          announceOption(nextIdx);
-          return BLIND_COUNTDOWN_SECONDS;
-        }
-        return prev - 1;
-      });
+      if (secondsLeftRef.current <= 1) {
+        const nextIdx = (optionIdxRef.current + 1) % BLIND_OPTIONS.length;
+        optionIdxRef.current = nextIdx;
+        secondsLeftRef.current = BLIND_COUNTDOWN_SECONDS;
+        setOptionIdx(nextIdx);
+        setSecondsLeft(BLIND_COUNTDOWN_SECONDS);
+        announceOption(nextIdx);
+      } else {
+        const nextSec = secondsLeftRef.current - 1;
+        secondsLeftRef.current = nextSec;
+        setSecondsLeft(nextSec);
+      }
     }, 1000);
     return () => window.clearInterval(id);
-  }, [announceOption, confirmedOption, optionIdx, running]);
+  }, [announceOption, confirmedOption, running]);
 
   useEffect(() => {
     if (!running || confirmedOption) return;
@@ -824,16 +843,19 @@ function BlindTimeToSpeechSimulation({
     }
     setConfirmedOption(null);
     setCaregiverReply(null);
+    secondsLeftRef.current = BLIND_COUNTDOWN_SECONDS;
     setSecondsLeft(BLIND_COUNTDOWN_SECONDS);
     setRunning(true);
-    announceOption(optionIdx);
+    announceOption(optionIdxRef.current);
   }
 
   function handleStep() {
     clearReplyTimeout();
     setConfirmedOption(null);
     setCaregiverReply(null);
-    const nextIdx = (optionIdx + 1) % BLIND_OPTIONS.length;
+    const nextIdx = (optionIdxRef.current + 1) % BLIND_OPTIONS.length;
+    optionIdxRef.current = nextIdx;
+    secondsLeftRef.current = BLIND_COUNTDOWN_SECONDS;
     setOptionIdx(nextIdx);
     setSecondsLeft(BLIND_COUNTDOWN_SECONDS);
     announceOption(nextIdx);
@@ -842,6 +864,8 @@ function BlindTimeToSpeechSimulation({
   function handleReset() {
     clearReplyTimeout();
     setRunning(false);
+    optionIdxRef.current = 0;
+    secondsLeftRef.current = BLIND_COUNTDOWN_SECONDS;
     setOptionIdx(0);
     setSecondsLeft(BLIND_COUNTDOWN_SECONDS);
     setConfirmedOption(null);
@@ -1004,9 +1028,12 @@ function NightCareDistressSimulation({
   const [ringCount, setRingCount] = useState(0);
   const [countdown, setCountdown] = useState<number>(5);
   const [stoppedBy, setStoppedBy] = useState<string | null>(null);
+  const countdownRef = useRef<number>(5);
+  const ringCountRef = useRef<number>(0);
 
   const fireSirenRing = useCallback(
     (nextCount: number) => {
+      ringCountRef.current = nextCount;
       setRingCount(nextCount);
       setStoppedBy(null);
       playAlertChime("emergency");
@@ -1050,17 +1077,16 @@ function NightCareDistressSimulation({
   useEffect(() => {
     if (!ringing) return;
     const id = window.setInterval(() => {
-      setCountdown((prev) => {
-        if (prev <= 1) {
-          setRingCount((c) => {
-            const next = c + 1;
-            fireSirenRing(next);
-            return next;
-          });
-          return repeatSeconds;
-        }
-        return prev - 1;
-      });
+      if (countdownRef.current <= 1) {
+        const nextRing = ringCountRef.current + 1;
+        countdownRef.current = repeatSeconds;
+        setCountdown(repeatSeconds);
+        fireSirenRing(nextRing);
+      } else {
+        const nextSec = countdownRef.current - 1;
+        countdownRef.current = nextSec;
+        setCountdown(nextSec);
+      }
     }, 1000);
     return () => window.clearInterval(id);
   }, [fireSirenRing, repeatSeconds, ringing]);
@@ -1071,18 +1097,22 @@ function NightCareDistressSimulation({
       return;
     }
     setRinging(true);
+    countdownRef.current = repeatSeconds;
     setCountdown(repeatSeconds);
-    fireSirenRing(ringCount + 1);
+    fireSirenRing(ringCountRef.current + 1);
   }
 
   function handleStep() {
-    const next = ringCount + 1;
+    const next = ringCountRef.current + 1;
+    countdownRef.current = repeatSeconds;
     setCountdown(repeatSeconds);
     fireSirenRing(next);
   }
 
   function handleReset() {
     setRinging(false);
+    ringCountRef.current = 0;
+    countdownRef.current = repeatSeconds;
     setRingCount(0);
     setCountdown(repeatSeconds);
     setStoppedBy(null);
@@ -1158,6 +1188,7 @@ function NightCareDistressSimulation({
                   type="button"
                   onClick={() => {
                     setRepeatSeconds(sec);
+                    countdownRef.current = sec;
                     setCountdown(sec);
                   }}
                   className={cn(
