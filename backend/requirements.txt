@@ -17,7 +17,7 @@ sqlalchemy==2.0.30
 aiosqlite==0.20.0
 alembic==1.13.1
 asyncpg==0.29.0
-psycopg2-binary==2.9.9
+psycopg2-binary>=2.9.9
 
 # Redis
 redis==5.0.4
@@ -33,13 +33,11 @@ hiredis==2.3.2
 #   numpy>=2.0
 # Pin to the version that matches your Python/NumPy combination.
 opencv-python-headless>=4.9.0.80
-mediapipe==0.10.14
-numpy>=1.26.4,<2.0
+mediapipe>=0.10.30
+numpy>=1.26.4
 Pillow>=10.3.0
 
-# Deep learning
-torch==2.3.0
-torchvision==0.18.0
+# Optional local PyTorch models (moved to requirements-ml.txt so cloud builds stay lightweight)
 
 # AI provider clients
 google-generativeai==0.7.2
